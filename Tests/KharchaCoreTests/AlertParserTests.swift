@@ -1,0 +1,109 @@
+import XCTest
+@testable import KharchaCore
+
+final class AlertParserTests: XCTestCase {
+    private var calendar: Calendar!
+    private var now: Date!
+    private var parser: AlertParser!
+
+    override func setUp() {
+        super.setUp()
+        calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 18, hour: 15, minute: 4))
+        parser = AlertParser(now: now, calendar: calendar)
+    }
+
+    func testDebitedByRupees() {
+        let draft = parser.parse("Your account has been debited by Rs. 500")
+        XCTAssertEqual(draft.amount, 500)
+        XCTAssertEqual(draft.direction, .debit)
+        XCTAssertEqual(draft.amountConfidence, .detected)
+        XCTAssertEqual(draft.directionConfidence, .detected)
+        XCTAssertEqual(draft.merchantConfidence, .missing)
+        XCTAssertEqual(draft.dateConfidence, .assumed)
+        XCTAssertEqual(draft.occurredAt, now)
+    }
+
+    func testUPIPaymentToMerchant() {
+        let draft = parser.parse("UPI payment of ₹250 to Swiggy is successful")
+        XCTAssertEqual(draft.amount, 250)
+        XCTAssertEqual(draft.merchant, "Swiggy")
+        XCTAssertEqual(draft.direction, .debit)
+        XCTAssertEqual(draft.paymentMethod, "UPI")
+        XCTAssertEqual(draft.category, .foodDining)
+    }
+
+    func testHDFCStyleAlertIgnoresBalanceAndStripsVPA() {
+        let text = "Rs.500.00 debited from A/c **1234 on 18-12-26 to VPA swiggy@okhdfcbank. Avl Bal: Rs.10,000.00"
+        let draft = parser.parse(text)
+        XCTAssertEqual(draft.amount, 500)
+        XCTAssertEqual(draft.merchant, "Swiggy")
+        XCTAssertEqual(draft.paymentMethod, "UPI · A/c **1234")
+        XCTAssertEqual(calendar.component(.day, from: draft.occurredAt), 18)
+        XCTAssertEqual(calendar.component(.month, from: draft.occurredAt), 12)
+        XCTAssertEqual(calendar.component(.year, from: draft.occurredAt), 2026)
+        XCTAssertEqual(draft.timeConfidence, .assumed)
+        XCTAssertEqual(draft.category, .foodDining)
+    }
+
+    func testSBICompactDate() {
+        let text = "Dear Customer, Rs.250.00 debited from your A/c XX1234 on 18Dec26 at SWIGGY. Avl Bal Rs.5000.00"
+        let draft = parser.parse(text)
+        XCTAssertEqual(draft.amount, 250)
+        XCTAssertEqual(draft.merchant, "Swiggy")
+        XCTAssertEqual(draft.paymentMethod, "A/c XX1234")
+        XCTAssertEqual(calendar.component(.year, from: draft.occurredAt), 2026)
+        XCTAssertEqual(calendar.component(.month, from: draft.occurredAt), 12)
+        XCTAssertEqual(calendar.component(.day, from: draft.occurredAt), 18)
+    }
+
+    func testCardSpendIgnoresLimit() {
+        let text = "INR 1,499.00 spent on ICICI Bank Card XX4421 on 18-Dec-26 at AMAZON. Avl Lmt INR 50,000.00"
+        let draft = parser.parse(text)
+        XCTAssertEqual(draft.amount, Decimal(1499))
+        XCTAssertEqual(draft.merchant, "Amazon")
+        XCTAssertEqual(draft.paymentMethod, "Card XX4421")
+        XCTAssertEqual(draft.category, .shopping)
+        XCTAssertEqual(draft.direction, .debit)
+    }
+
+    func testIndianGroupingAndUPIHandle() {
+        let draft = parser.parse("Sent Rs.1,23,456.78 to landlord@ybl")
+        XCTAssertEqual(draft.amount, Decimal(sign: .plus, exponent: -2, significand: 12345678))
+        XCTAssertEqual(draft.merchant, "Landlord")
+        XCTAssertEqual(draft.direction, .debit)
+        XCTAssertEqual(draft.paymentMethod, "UPI")
+    }
+
+    func testSalaryCreditIsIncome() {
+        let text = "Rs.10,000.00 credited to your A/c XX1234 on 18-12-26. Info: SALARY"
+        let draft = parser.parse(text)
+        XCTAssertEqual(draft.amount, 10000)
+        XCTAssertEqual(draft.direction, .credit)
+        XCTAssertEqual(draft.merchant, "Salary")
+        XCTAssertEqual(draft.category, .income)
+        XCTAssertEqual(draft.paymentMethod, "A/c XX1234")
+    }
+
+    func testRefundIsNotForcedToDebit() {
+        let draft = parser.parse("Refund of Rs.199 from AMAZON credited to your card")
+        XCTAssertEqual(draft.direction, .refund)
+        XCTAssertEqual(draft.amount, 199)
+        XCTAssertEqual(draft.merchant, "Amazon")
+        XCTAssertEqual(draft.category, .shopping)
+    }
+
+    func testExplicitTime() {
+        let draft = parser.parse("UPI payment of ₹250 to Swiggy is successful on 18-12-26 at 14:35")
+        XCTAssertEqual(calendar.component(.hour, from: draft.occurredAt), 14)
+        XCTAssertEqual(calendar.component(.minute, from: draft.occurredAt), 35)
+        XCTAssertEqual(draft.timeConfidence, .detected)
+    }
+
+    func testMerchantRuleOverridesKeyword() {
+        let custom = AlertParser(now: now, calendar: calendar, rules: ["swiggy": .groceries])
+        let draft = custom.parse("UPI payment of ₹250 to Swiggy is successful")
+        XCTAssertEqual(draft.category, .groceries)
+    }
+}
