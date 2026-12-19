@@ -107,6 +107,39 @@ final class CSVCodecTests: XCTestCase {
         XCTAssertEqual(misc?.category, .other)
     }
 
+    func testSignedAmountsAndForeignCurrencies() {
+        let csv = """
+        Date,Description,Amount,Currency
+        18/12/2026,Salary,50000,INR
+        19/12/2026,Groceries,-500,INR
+        20/12/2026,Foreign purchase,25,USD
+        """
+        let result = CSVImporter.parse(text: csv, calendar: calendar)
+        XCTAssertEqual(result.entries.count, 2)
+        XCTAssertEqual(result.skippedRows, 1)
+        XCTAssertEqual(result.entries.first { $0.merchant == "Salary" }?.direction, .credit)
+        XCTAssertEqual(result.entries.first { $0.merchant == "Groceries" }?.direction, .debit)
+        XCTAssertTrue(result.warnings.contains { $0.contains("currency other than INR") })
+    }
+
+    func testExplicitDirectionOverridesSignedConvention() {
+        let csv = """
+        Date,Description,Amount,Type
+        18/12/2026,Shop,-100,Debit
+        19/12/2026,Employer,50000,Income
+        """
+        let result = CSVImporter.parse(text: csv, calendar: calendar)
+        XCTAssertEqual(result.entries.first { $0.merchant == "Shop" }?.direction, .debit)
+        XCTAssertEqual(result.entries.first { $0.merchant == "Employer" }?.direction, .credit)
+    }
+
+    func testInvalidRowsDoNotDetermineSignedConvention() {
+        let csv = "Date,Description,Amount\n18/12/2026,Shop,500\ninvalid,Typo,-1"
+        let result = CSVImporter.parse(text: csv, calendar: calendar)
+        XCTAssertEqual(result.entries.first?.direction, .debit)
+        XCTAssertEqual(result.skippedRows, 1)
+    }
+
     func testIndianDayFirstAndUSFallbackDates() {
         let csv = """
         Date,Description,Amount
@@ -150,6 +183,34 @@ final class CSVCodecTests: XCTestCase {
         let unknown = CSVImporter.parse(text: "foo,bar\n1,2", calendar: calendar)
         XCTAssertTrue(unknown.isEmpty)
         XCTAssertFalse(unknown.warnings.isEmpty)
+    }
+
+    func testExportPreservesOriginalAlertSourceAndTimestamp() throws {
+        let date = Date(timeIntervalSince1970: 1_766_123_456.125)
+        let entry = LedgerEntry(amount: 250, occurredAt: date, merchant: "My.Shop",
+                                category: .shopping, direction: .debit, source: .share,
+                                rawAlertText: "Rs 250 paid at My.Shop")
+        let csv = CSVExporter.string(entries: [entry], calendar: calendar, timeZone: calendar.timeZone)
+        let imported = try XCTUnwrap(CSVImporter.parse(text: csv, calendar: calendar).entries.first)
+        XCTAssertEqual(imported.occurredAt, date)
+        XCTAssertEqual(imported.merchant, "My.Shop")
+        XCTAssertEqual(imported.rawAlertText, entry.rawAlertText)
+        XCTAssertEqual(imported.originalSource, .share)
+        XCTAssertEqual(imported.source, .csv)
+    }
+
+    func testDeclaredSeparatorAndMalformedAmounts() {
+        let csv = "sep=;\nDate;Merchant;Amount\n18/12/2026;Shop;250\n17/12/2026;Other;12abc34"
+        let result = CSVImporter.parse(text: csv, calendar: calendar)
+        XCTAssertEqual(result.entries.count, 1)
+        XCTAssertEqual(result.skippedRows, 1)
+        XCTAssertEqual(result.entries.first?.amount, 250)
+    }
+
+    func testUnclosedQuotedFieldIsReported() {
+        let result = CSVImporter.parse(text: "Date,Merchant,Amount\n18/12/2026,\"Shop,250", calendar: calendar)
+        XCTAssertTrue(result.entries.isEmpty)
+        XCTAssertFalse(result.warnings.isEmpty)
     }
 
     private func components(of date: Date?) -> [Int] {

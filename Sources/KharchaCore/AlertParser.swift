@@ -4,6 +4,15 @@ import Foundation
 /// It never uses the network; every detected field carries a confidence value
 /// so the review screen can show what was found versus assumed.
 public struct AlertParser: Sendable {
+    private static let regexCache = NSCache<NSString, NSRegularExpression>()
+
+    private static func regex(_ pattern: String) -> NSRegularExpression? {
+        let key = pattern as NSString
+        if let cached = regexCache.object(forKey: key) { return cached }
+        guard let compiled = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
+        regexCache.setObject(compiled, forKey: key)
+        return compiled
+    }
     public var now: Date
     public var calendar: Calendar
     public var rules: [String: SpendCategory]
@@ -57,12 +66,13 @@ public struct AlertParser: Sendable {
 
     private func detectDirection(_ text: String) -> (TransactionDirection, DetectionConfidence) {
         let lower = text.lowercased()
-        if lower.contains("refund") || lower.contains("reversal") {
+        if lower.range(of: #"\b(?:refunded|reversed|refund\s+(?:of|for|was|has|credited|received)|reversal\s+(?:of|for|was|has|credited))\b|\brefund\s*(?=₹|rs\.?\s*\d|inr\s*\d)"#,
+                       options: .regularExpression) != nil {
             return (.refund, .detected)
         }
 
         // "credit card" describes a payment method, not incoming money.
-        let creditPattern = #"\b(?:credited|credit(?!\s*card)|received|deposited|cashback)\b"#
+        let creditPattern = #"\b(?:credited|credit(?!\s*card)|received|deposited)\b"#
         let debitPattern = #"\b(?:debited|debit(?!\s*card)|spent|paid|sent|withdrawn|purchase|deducted|transferred|payment|autopay|auto-pay)\b"#
         let creditIndex = firstMatchLocation(pattern: creditPattern, in: lower)
         let debitIndex = firstMatchLocation(pattern: debitPattern, in: lower)
@@ -82,7 +92,7 @@ public struct AlertParser: Sendable {
     }
 
     private func firstMatchLocation(pattern: String, in text: String) -> Int? {
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
+        guard let regex = Self.regex(pattern) else {
             return nil
         }
         let range = NSRange(location: 0, length: (text as NSString).length)
@@ -111,7 +121,7 @@ public struct AlertParser: Sendable {
         // transaction amount rather than the reward.
         if direction == .debit {
             let spendHits = hits.filter { !isRewardContext(text, location: $0.location) }
-            return spendHits.first ?? hits.first
+            return spendHits.first
         }
         return hits.first
     }
@@ -120,15 +130,20 @@ public struct AlertParser: Sendable {
         let ns = text as NSString
         let start = max(0, location - 36)
         let prefix = ns.substring(with: NSRange(location: start, length: location - start)).lowercased()
-        let balanceWords = ["bal", "avl", "avail", "limit", "lmt"]
-        return balanceWords.contains { prefix.contains($0) }
+        return prefix.range(
+            of: #"\b(?:bal(?:ance)?|(?:available|avl)(?:\s+(?:bal(?:ance)?|limit|lmt))?|limit|lmt)\s*(?:is|:|=|-)?\s*$"#,
+            options: .regularExpression
+        ) != nil
     }
 
     private func isRewardContext(_ text: String, location: Int) -> Bool {
         let ns = text as NSString
         let start = max(0, location - 28)
         let prefix = ns.substring(with: NSRange(location: start, length: location - start)).lowercased()
-        return ["cashback", "reward", "discount", "saved"].contains { prefix.contains($0) }
+        return prefix.range(
+            of: #"\b(?:cashback|reward|discount|saved)(?:\s+(?:of|worth|up to))?\s*[:=-]?\s*$"#,
+            options: .regularExpression
+        ) != nil
     }
 
     // MARK: - Date & time
@@ -409,7 +424,7 @@ public struct AlertParser: Sendable {
     }
 
     private func captures(_ pattern: String, in text: String) -> [RegexMatch] {
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return [] }
+        guard let regex = Self.regex(pattern) else { return [] }
         let ns = text as NSString
         let range = NSRange(location: 0, length: ns.length)
         return regex.matches(in: text, range: range).map { match in

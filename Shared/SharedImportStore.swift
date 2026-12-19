@@ -1,40 +1,49 @@
 import Foundation
 
-/// Hands text from the Share Extension to the main app through the shared
-/// App Group container. Nothing leaves the device.
+/// Each share has its own file so consecutive shares cannot overwrite one another.
 public enum SharedImportStore {
     public static let appGroupID = "group.com.kharcha.app"
-    private static let pendingKey = "pendingSharedImportText"
-    private static let timestampKey = "pendingSharedImportTimestamp"
 
-    private static var defaults: UserDefaults {
-        UserDefaults(suiteName: appGroupID) ?? .standard
+    private static var directory: URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupID)?
+            .appendingPathComponent("PendingImports", isDirectory: true)
     }
 
-    public static func save(text: String) {
+    @discardableResult
+    public static func save(text: String) -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        defaults.set(trimmed, forKey: pendingKey)
-        defaults.set(Date().timeIntervalSince1970, forKey: timestampKey)
-    }
-
-    public static func peek() -> String? {
-        guard let text = defaults.string(forKey: pendingKey),
-              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return nil
+        guard !trimmed.isEmpty, let directory else { return false }
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let name = String(format: "%020.0f", Date().timeIntervalSince1970 * 1_000_000)
+            let file = directory.appendingPathComponent("\(name)-\(UUID().uuidString).txt")
+            try Data(trimmed.utf8).write(to: file, options: .atomic)
+            return true
+        } catch {
+            return false
         }
-        return text
     }
 
-    /// Returns the pending text (if any) and clears it so it is imported once.
     public static func consume() -> String? {
-        let text = peek()
-        clear()
-        return text
+        let previous = UserDefaults(suiteName: appGroupID)
+        let legacy = previous?.string(forKey: "pendingSharedImportText")
+        guard let directory,
+              let files = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+                .filter({ $0.pathExtension == "txt" }).sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) else {
+            return consumeLegacy(legacy, defaults: previous)
+        }
+        for file in files {
+            guard let text = try? String(contentsOf: file, encoding: .utf8),
+                  (try? FileManager.default.removeItem(at: file)) != nil else { continue }
+            return text
+        }
+        return consumeLegacy(legacy, defaults: previous)
     }
 
-    public static func clear() {
-        defaults.removeObject(forKey: pendingKey)
-        defaults.removeObject(forKey: timestampKey)
+    private static func consumeLegacy(_ text: String?, defaults: UserDefaults?) -> String? {
+        guard let text, !text.isEmpty else { return nil }
+        defaults?.removeObject(forKey: "pendingSharedImportText")
+        defaults?.removeObject(forKey: "pendingSharedImportTimestamp")
+        return text
     }
 }

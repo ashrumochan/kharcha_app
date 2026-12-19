@@ -34,7 +34,7 @@ final class CategoryEngineTests: XCTestCase {
         XCTAssertEqual(category, .health)
     }
 
-    func testCreditDefaultsToIncomeUnlessARuleExists() {
+    func testCreditRemainsIncomeWithAnExpenseRule() {
         XCTAssertEqual(
             CategoryEngine.suggest(merchant: "Employer", text: "salary", direction: .credit),
             .income
@@ -46,7 +46,7 @@ final class CategoryEngineTests: XCTestCase {
                 direction: .credit,
                 rules: ["employer": .other]
             ),
-            .other
+            .income
         )
     }
 
@@ -71,7 +71,7 @@ final class CategoryEngineTests: XCTestCase {
 
     func testKnownMerchantBeatsBoilerplateAlertWords() {
         XCTAssertEqual(suggest("Zomato", "Sent Rs. 500 to Zomato using UPI"), .foodDining)
-        XCTAssertEqual(suggest("Rahul", "Sent Rs. 500 to Rahul using UPI"), .transfers)
+        XCTAssertEqual(suggest("Rahul", "Sent Rs. 500 to Rahul using UPI"), .other)
         XCTAssertEqual(suggest("Landlord", "Rent paid via NEFT"), .bills)
     }
 
@@ -102,6 +102,11 @@ final class CategoryEngineTests: XCTestCase {
             MerchantNormalizer.key(for: "swiggy@okhdfcbank"),
             MerchantNormalizer.key(for: "SWIGGY")
         )
+    }
+
+    func testIndianLanguageMerchantKeysRemainDistinct() {
+        XCTAssertFalse(MerchantNormalizer.key(for: "स्विगी").isEmpty)
+        XCTAssertNotEqual(MerchantNormalizer.key(for: "स्विगी"), MerchantNormalizer.key(for: "किराना"))
     }
 
     private func suggest(_ merchant: String, _ text: String) -> SpendCategory {

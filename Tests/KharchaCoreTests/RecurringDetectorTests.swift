@@ -48,6 +48,16 @@ final class RecurringDetectorTests: XCTestCase {
         XCTAssertEqual(recurring[0].lastAmount, 2_310)
     }
 
+    func testNextExpectedDateDoesNotRemainInPast() {
+        let entries = [
+            item(500, 2026, 11, 30, "Rent", .bills),
+            item(500, 2026, 10, 30, "Rent", .bills),
+            item(500, 2026, 9, 30, "Rent", .bills)
+        ]
+        let recurring = RecurringDetector.detect(entries: entries, reference: date(2027, 1, 10), calendar: calendar)
+        XCTAssertEqual(recurring.first?.nextExpectedDate, date(2027, 1, 30))
+    }
+
     func testDetectsWeeklyCadenceAndMonthlyEquivalent() {
         let entries = [
             item(100, 2026, 12, 15, "Weekly box", .subscriptions),
@@ -109,7 +119,7 @@ final class RecurringDetectorTests: XCTestCase {
         XCTAssertTrue(recurring.isEmpty)
     }
 
-    func testTwoOccurrencesAreEnoughForMonthly() {
+    func testTwoOccurrencesAreInsufficientForMonthly() {
         let entries = [
             item(20_000, 2026, 12, 2, "House rent", .bills),
             item(20_000, 2026, 11, 2, "House rent", .bills)
@@ -119,8 +129,7 @@ final class RecurringDetectorTests: XCTestCase {
             reference: date(2026, 12, 19),
             calendar: calendar
         )
-        XCTAssertEqual(recurring.map(\.merchant), ["House rent"])
-        XCTAssertEqual(recurring.first?.nextExpectedDate, date(2027, 1, 2))
+        XCTAssertTrue(recurring.isEmpty)
     }
 
     func testSampleDataContainsDetectableRecurringCharges() {

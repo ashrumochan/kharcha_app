@@ -27,7 +27,8 @@ public enum AlertAutoLogger {
         "declined", "failed", "unsuccessful", "not successful", "cancelled",
         "canceled", "not processed", "insufficient balance",
         "offer", "coupon", "discount", "reward points", "cashback offer",
-        "cashback on", "win ", "won "
+        "cashback on", "win ", "won ", "otp", "one time password", "one-time password",
+        "pending", "initiated", "scheduled", "will be", "request to pay"
     ]
 
     public static func prepare(
@@ -46,6 +47,10 @@ public enum AlertAutoLogger {
         if rejectionWords.contains(where: { lower.contains($0) }) {
             return AutoLogResult(status: .ignored, reason: "Declined or failed payments are not recorded.")
         }
+        let promotion = #"\bcashback\s+(?:is\s+)?(?:available|up to)\b|\b(?:get|earn|win|avail)\b.{0,60}\b(?:cashback|rewards?)\b|\bon\s+successful\s+(?:purchase|payment|transaction)\b"#
+        if lower.range(of: promotion, options: .regularExpression) != nil {
+            return AutoLogResult(status: .ignored, reason: "Promotional messages are not recorded.")
+        }
 
         let draft = AlertParser(now: now, calendar: calendar, rules: rules).parse(trimmed)
         guard draft.amountConfidence == .detected, draft.amount > 0 else {
@@ -53,6 +58,11 @@ public enum AlertAutoLogger {
         }
         guard draft.directionConfidence == .detected else {
             return AutoLogResult(status: .ignored, reason: "This did not look like a debit, credit or refund alert, so it was ignored.")
+        }
+        // A payment or cashback mention alone does not establish completion.
+        let completed = #"\b(?:debited|credited|spent|paid|sent|withdrawn|purchased|deducted|deposited|received|refunded|reversed)\b|\b(?:payment|transaction|purchase)\b[^.!?\n]{0,100}\b(?:was|is|has been)\s+successful\b"#
+        guard lower.range(of: completed, options: .regularExpression) != nil else {
+            return AutoLogResult(status: .ignored, reason: "No completed transaction was found.")
         }
 
         let merchant = draft.merchant.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -68,7 +78,7 @@ public enum AlertAutoLogger {
             rawAlertText: trimmed
         )
 
-        if DuplicateDetector.duplicate(of: entry, in: existing) != nil {
+        if DuplicateDetector.confirmedDuplicate(of: entry, in: existing) != nil {
             return AutoLogResult(status: .duplicate, reason: "Already recorded — skipped duplicate.")
         }
         return AutoLogResult(status: .ready, entry: entry)

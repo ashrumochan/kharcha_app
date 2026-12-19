@@ -28,18 +28,20 @@ struct LogAlertIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let context = PersistenceController.shared.container.mainContext
+        let storage = PersistenceController.shared
+        guard !storage.isTemporary else {
+            return .result(dialog: "Your database could not be opened. Open Kharcha to check storage.")
+        }
+        let context = storage.container.mainContext
         // Do not add demo sample data if the automation runs before first launch.
-        KharchaStore.prepare(context: context, seedSamples: false)
+        try KharchaStore.prepare(context: context, seedSamples: false)
 
-        let rules = (try? context.fetch(FetchDescriptor<MerchantRule>())) ?? []
-        let existing = (try? context.fetch(FetchDescriptor<Transaction>())) ?? []
+        let rules = try context.fetch(FetchDescriptor<MerchantRule>())
         let result = AlertAutoLogger.prepare(
             text: text,
             now: Date(),
             calendar: .current,
-            rules: KharchaStore.ruleMap(rules),
-            existing: existing.map(\.ledgerEntry)
+            rules: KharchaStore.ruleMap(rules)
         )
 
         switch result.status {
@@ -47,8 +49,21 @@ struct LogAlertIntent: AppIntent {
             guard let entry = result.entry else {
                 return .result(dialog: "Nothing was recorded.")
             }
+            let amount = entry.amount
+            let direction = entry.direction.rawValue
+            let candidates = try context.fetch(FetchDescriptor<Transaction>(predicate: #Predicate {
+                $0.amount == amount && $0.directionRaw == direction
+            }))
+            if DuplicateDetector.confirmedDuplicate(of: entry, in: candidates.map(\.ledgerEntry)) != nil {
+                return .result(dialog: "Already recorded — duplicate skipped.")
+            }
             context.insert(Transaction(entry: entry))
-            try? context.save()
+            do {
+                try context.save()
+            } catch {
+                context.rollback()
+                throw error
+            }
             return .result(
                 dialog: IntentDialog("Recorded \(MoneyFormat.string(entry.amount)) at \(entry.merchant) as \(entry.category.rawValue).")
             )

@@ -8,8 +8,17 @@ struct KharchaApp: App {
 
     var body: some Scene {
         WindowGroup {
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--ui-review") {
+                ReviewScreen().modelContainer(PreviewSupport.container)
+            } else {
+                RootView(startupMessage: persistence.startupMessage)
+                    .modelContainer(persistence.container)
+            }
+            #else
             RootView(startupMessage: persistence.startupMessage)
+                .modelContainer(persistence.container)
+            #endif
         }
-        .modelContainer(persistence.container)
     }
 }

@@ -4,6 +4,7 @@ import SwiftUI
 
 struct AddTransactionView: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
     @Environment(ImportRouter.self) private var router
     @Query private var rules: [MerchantRule]
     @Query(sort: \Transaction.occurredAt, order: .reverse) private var transactions: [Transaction]
@@ -23,6 +24,14 @@ struct AddTransactionView: View {
     @State private var savedMessage: String?
     @State private var pendingManual: LedgerEntry?
     @State private var showDuplicateWarning = false
+    @State private var showExtraDetails = false
+    private enum InputField: Hashable {
+        case amount, merchant, payment, notes, alert
+    }
+    @FocusState private var focusedField: InputField?
+
+    var quickEntry = false
+    var onQuickSaved: (() -> Void)? = nil
 
     private var ruleMap: [String: SpendCategory] {
         KharchaStore.ruleMap(rules)
@@ -35,31 +44,59 @@ struct AddTransactionView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Picker("How to add", selection: $mode) {
-                    ForEach(EntryMode.allCases) { entry in
-                        Text(entry.title).tag(entry)
+                if !quickEntry {
+                    Picker("How to add", selection: $mode) {
+                        ForEach(EntryMode.allCases) { entry in
+                            Text(entry.title).tag(entry)
+                        }
                     }
+                    .pickerStyle(.segmented)
+                    .listRowBackground(Color.clear)
                 }
-                .pickerStyle(.segmented)
-                .listRowBackground(Color.clear)
 
                 if mode == .manual {
                     manualFields
-                    Section {
-                        Button {
-                            saveManual()
-                        } label: {
-                            Label("Save transaction", systemImage: "checkmark.circle.fill")
+                    if !quickEntry {
+                        Section {
+                            Button {
+                                saveManual()
+                            } label: {
+                                Label(saveTitle, systemImage: "checkmark.circle.fill")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.large)
+                            .disabled(!canSaveManual)
                         }
-                        .disabled(!canSaveManual)
-                    } footer: {
-                        Text("Saved only on this iPhone. Nothing is uploaded.")
+                        .listRowBackground(Color.clear)
                     }
                 } else {
                     pasteFields
                 }
             }
-            .navigationTitle("Add")
+            .navigationTitle(quickEntry ? "New transaction" : "Add")
+            .navigationBarTitleDisplayMode(quickEntry ? .inline : .large)
+            .toolbar {
+                if quickEntry {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { dismiss() }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save", action: saveManual).disabled(!canSaveManual)
+                    }
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    if focusedField == .amount {
+                        Button("Next") {
+                            focusedField = .merchant
+                        }
+                    } else if focusedField != nil {
+                        Button("Done") { focusedField = nil }
+                    }
+                }
+            }
+            .storageErrorAlert()
             .navigationDestination(isPresented: draftPresented) {
                 if let item = draft {
                     ReviewDraftView(draft: item, source: pendingSource) {
@@ -90,8 +127,14 @@ struct AddTransactionView: View {
                 Text("A transaction with the same amount and merchant is already recorded. If this is the same alert entered twice, cancel to avoid a duplicate.")
             }
             .onAppear(perform: consumePending)
-            .onChange(of: router.pendingAlert) { _, _ in
+            .task {
+                if quickEntry { focusedField = .amount }
+            }
+            .onChange(of: router.revision) { _, _ in
                 consumePending()
+            }
+            .onChange(of: draft != nil) { _, presented in
+                if !presented { consumePending() }
             }
             .onChange(of: merchant) { _, _ in
                 suggestCategoryIfNeeded()
@@ -107,26 +150,67 @@ struct AddTransactionView: View {
 
     private var manualFields: some View {
         Group {
-            Section("Amount") {
-                TextField("Amount in rupees", text: $amountText)
-                    .keyboardType(.decimalPad)
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Amount in rupees")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.8))
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("₹")
+                            .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                            .accessibilityHidden(true)
+                        TextField("Amount in rupees", text: $amountText,
+                                  prompt: Text("0").foregroundStyle(.white.opacity(0.55)))
+                            .font(.system(.largeTitle, design: .rounded).weight(.bold).monospacedDigit())
+                            .keyboardType(.decimalPad)
+                            .foregroundStyle(.white)
+                            .tint(.white)
+                            .focused($focusedField, equals: .amount)
+                            .accessibilityLabel("Amount in rupees")
+                    }
+                    .foregroundStyle(.white)
+                }
+                .padding(.vertical, 10)
+                .listRowBackground(KharchaColor.heroGradient)
+            }
+            Section {
+                TextField("Merchant or description", text: $merchant)
+                    .focused($focusedField, equals: .merchant)
+                    .submitLabel(.done)
+                    .onSubmit { focusedField = nil }
+            }
+            Section {
                 Picker("Type", selection: $direction) {
                     ForEach(TransactionDirection.allCases) { item in
-                        Text(item.title).tag(item)
+                        Text(item == .debit ? "Expense" : item.title).tag(item)
                     }
                 }
+                .pickerStyle(.segmented)
                 DatePicker("Date and time", selection: $occurredAt)
             }
             Section("Details") {
-                TextField("Merchant", text: $merchant)
-                TextField("Account or payment method", text: $paymentMethod)
                 Picker("Category", selection: manualCategoryBinding) {
                     ForEach(SpendCategory.allCases) { item in
                         Label(item.rawValue, systemImage: item.symbolName).tag(item)
                     }
                 }
-                TextField("Notes", text: $notes, axis: .vertical)
             }
+            Section {
+                DisclosureGroup("Payment method and notes", isExpanded: $showExtraDetails) {
+                    TextField("Account or payment method", text: $paymentMethod)
+                        .focused($focusedField, equals: .payment)
+                    TextField("Notes", text: $notes, axis: .vertical)
+                        .focused($focusedField, equals: .notes)
+                }
+            }
+        }
+    }
+
+    private var saveTitle: String {
+        switch direction {
+        case .debit: "Save expense"
+        case .credit: "Save income"
+        case .refund: "Save refund"
         }
     }
 
@@ -134,6 +218,7 @@ struct AddTransactionView: View {
         Group {
             Section {
                 TextEditor(text: $alertText)
+                    .focused($focusedField, equals: .alert)
                     .frame(minHeight: 150)
                     .accessibilityLabel("Pasted transaction alert")
                     .overlay(alignment: .topLeading) {
@@ -239,11 +324,11 @@ struct AddTransactionView: View {
 
     private func persistManual(_ entry: LedgerEntry) {
         context.insert(Transaction(entry: entry))
-        if categoryEdited {
-            MerchantMemory.remember(merchant: entry.merchant, category: entry.category, in: context)
-        } else {
-            try? context.save()
-        }
+        guard PersistenceController.shared.perform(context, changes: {
+            if categoryEdited {
+                try MerchantMemory.remember(merchant: entry.merchant, category: entry.category, in: context)
+            }
+        }) else { return }
         pendingManual = nil
         amountText = ""
         merchant = ""
@@ -253,16 +338,21 @@ struct AddTransactionView: View {
         categoryEdited = false
         direction = .debit
         occurredAt = Date()
-        savedMessage = "Saved to your transactions."
+        if quickEntry {
+            onQuickSaved?()
+            dismiss()
+        } else {
+            savedMessage = "Saved to your transactions."
+        }
     }
 
     private func consumePending() {
-        guard let text = router.pendingAlert, !text.isEmpty else { return }
+        guard !quickEntry, draft == nil, let text = router.pendingAlert, !text.isEmpty else { return }
         mode = .paste
         pendingSource = router.pendingSource
         alertText = text
         let parsed = parser.parse(text)
-        router.pendingAlert = nil
+        router.pop()
         draft = parsed
     }
 }

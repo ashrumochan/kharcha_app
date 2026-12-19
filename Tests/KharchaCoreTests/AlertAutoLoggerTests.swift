@@ -35,6 +35,34 @@ final class AlertAutoLoggerTests: XCTestCase {
         XCTAssertEqual(result.entry?.category, .income)
     }
 
+    func testCashbackMentionDoesNotTurnPurchaseIntoIncome() {
+        let result = AlertAutoLogger.prepare(
+            text: "Cashback ₹20 on purchase of ₹500 was successful.",
+            now: date(2026, 12, 18), calendar: calendar
+        )
+        XCTAssertEqual(result.status, .ready)
+        XCTAssertEqual(result.entry?.direction, .debit)
+        XCTAssertEqual(result.entry?.amount, 500)
+    }
+
+    func testRewardAmountAloneIsNotUsedAsPurchaseAmount() {
+        let result = AlertAutoLogger.prepare(text: "Cashback ₹20 on your successful purchase.")
+        XCTAssertEqual(result.status, .ignored)
+    }
+
+    func testPromotionalPurchaseLanguageIsNotLogged() {
+        for text in ["Cashback available on successful purchase of ₹500.",
+                     "Get ₹20 cashback on successful purchase of ₹500."] {
+            XCTAssertEqual(AlertAutoLogger.prepare(text: text).status, .ignored)
+        }
+    }
+
+    func testRefundPolicyDoesNotChangeDebitDirection() {
+        let result = AlertAutoLogger.prepare(text: "Your account was debited ₹500. For refund policy visit the website.")
+        XCTAssertEqual(result.status, .ready)
+        XCTAssertEqual(result.entry?.direction, .debit)
+    }
+
     func testDuplicateAlertIsSkipped() {
         let first = AlertAutoLogger.prepare(
             text: "Rs. 450 debited from A/c XX1234 on 18-12-26 to VPA swiggy@okhdfcbank.",
@@ -84,6 +112,23 @@ final class AlertAutoLoggerTests: XCTestCase {
         )
         XCTAssertEqual(result.status, .ready)
         XCTAssertEqual(result.entry?.merchant, "Unknown")
+    }
+
+    func testPendingAndOtpMessagesAreNeverLogged() {
+        for text in [
+            "OTP 123456 for payment of Rs 500 to Swiggy. Do not share.",
+            "Payment of Rs 500 to Swiggy initiated successfully.",
+            "Payment of Rs 500 to Swiggy"
+        ] {
+            XCTAssertEqual(AlertAutoLogger.prepare(text: text).status, .ignored)
+        }
+    }
+
+    func testSimilarChargesWithoutIdenticalAlertsAreNotConfirmedDuplicates() {
+        let first = AlertAutoLogger.prepare(text: "Rs 250 paid to Swiggy. Ref 123456789")
+        let entry = try! XCTUnwrap(first.entry)
+        let second = AlertAutoLogger.prepare(text: "Rs 250 paid to Swiggy. Ref 987654321", existing: [entry])
+        XCTAssertEqual(second.status, .ready)
     }
 
     private func date(_ year: Int, _ month: Int, _ day: Int) -> Date {

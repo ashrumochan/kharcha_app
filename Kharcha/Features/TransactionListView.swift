@@ -31,8 +31,8 @@ struct TransactionFilter: Equatable {
         if let maximum = MoneyFormat.parse(maximumText), transaction.amount > maximum { return false }
         if useStart, transaction.occurredAt < calendar.startOfDay(for: start) { return false }
         if useEnd {
-            let endOfDay = calendar.date(byAdding: DateComponents(day: 1, second: -1), to: calendar.startOfDay(for: end)) ?? end
-            if transaction.occurredAt > endOfDay { return false }
+            let nextDay = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: end)) ?? end
+            if transaction.occurredAt >= nextDay { return false }
         }
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty {
@@ -59,9 +59,11 @@ struct TransactionListView: View {
     private let calendar = Calendar.current
 
     var body: some View {
+        let matching = filtered
+        let sections = Dictionary(grouping: matching) { calendar.startOfDay(for: $0.occurredAt) }
         NavigationStack {
             Group {
-                if filtered.isEmpty {
+                if matching.isEmpty {
                     ContentUnavailableView {
                         Label("No transactions", systemImage: "tray")
                     } description: {
@@ -69,18 +71,18 @@ struct TransactionListView: View {
                              ? "Add a debit from the Add tab or import a CSV in Settings."
                              : "Try another search or clear the filters.")
                     } actions: {
-                        if filter.isActive {
+                        if filter.isActive || !filter.query.isEmpty {
                             Button("Clear filters") { filter = TransactionFilter() }
                         }
                     }
                 } else {
                     List {
                         Section {
-                            summaryRow
+                            summaryRow(matching)
                         }
-                        ForEach(days, id: \.self) { day in
+                        ForEach(sections.keys.sorted(by: >), id: \.self) { day in
                             Section {
-                                ForEach(grouped[day] ?? []) { transaction in
+                                ForEach(sections[day] ?? []) { transaction in
                                     NavigationLink(value: transaction.id) {
                                         TransactionRow(transaction: transaction)
                                     }
@@ -96,7 +98,7 @@ struct TransactionListView: View {
                                 HStack {
                                     Text(day.formatted(date: .abbreviated, time: .omitted))
                                     Spacer()
-                                    Text(dayHeaderSpend(day))
+                                    Text(dayHeaderSpend(sections[day] ?? []))
                                 }
                                 .accessibilityElement(children: .combine)
                             }
@@ -105,6 +107,7 @@ struct TransactionListView: View {
                 }
             }
             .navigationTitle("Transactions")
+            .storageErrorAlert()
             .navigationDestination(for: UUID.self) { id in
                 if let transaction = transactions.first(where: { $0.id == id }) {
                     TransactionDetailView(transaction: transaction)
@@ -132,7 +135,7 @@ struct TransactionListView: View {
             ) { transaction in
                 Button("Delete \(transaction.merchant)", role: .destructive) {
                     context.delete(transaction)
-                    try? context.save()
+                    PersistenceController.shared.save(context)
                     pendingDelete = nil
                 }
                 Button("Cancel", role: .cancel) { pendingDelete = nil }
@@ -142,9 +145,9 @@ struct TransactionListView: View {
         }
     }
 
-    private var summaryRow: some View {
-        let spend = filtered.reduce(Decimal(0)) { $0 + SpendMath.contribution($1.ledgerEntry) }
-        let count = filtered.count
+    private func summaryRow(_ matching: [Transaction]) -> some View {
+        let spend = matching.reduce(Decimal(0)) { $0 + SpendMath.contribution($1.ledgerEntry) }
+        let count = matching.count
         return HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(count) transaction\(count == 1 ? "" : "s")")
@@ -169,16 +172,8 @@ struct TransactionListView: View {
         transactions.filter { filter.matches($0, calendar: calendar) }
     }
 
-    private var grouped: [Date: [Transaction]] {
-        Dictionary(grouping: filtered) { calendar.startOfDay(for: $0.occurredAt) }
-    }
-
-    private var days: [Date] {
-        grouped.keys.sorted(by: >)
-    }
-
-    private func dayHeaderSpend(_ day: Date) -> String {
-        let spend = (grouped[day] ?? []).reduce(Decimal(0)) { $0 + SpendMath.contribution($1.ledgerEntry) }
+    private func dayHeaderSpend(_ entries: [Transaction]) -> String {
+        let spend = entries.reduce(Decimal(0)) { $0 + SpendMath.contribution($1.ledgerEntry) }
         if spend == 0 { return "" }
         return MoneyFormat.string(spend)
     }
@@ -188,6 +183,16 @@ struct FilterSheet: View {
     @Binding var filter: TransactionFilter
     @Environment(\.dismiss) private var dismiss
     @State private var draft: TransactionFilter
+
+    private var valid: Bool {
+        let minimum = MoneyFormat.parse(draft.minimumText)
+        let maximum = MoneyFormat.parse(draft.maximumText)
+        if !draft.minimumText.isEmpty && (minimum == nil || minimum! < 0) { return false }
+        if !draft.maximumText.isEmpty && (maximum == nil || maximum! < 0) { return false }
+        if let minimum, let maximum, minimum > maximum { return false }
+        if draft.useStart && draft.useEnd && Calendar.current.startOfDay(for: draft.start) > Calendar.current.startOfDay(for: draft.end) { return false }
+        return true
+    }
 
     init(filter: Binding<TransactionFilter>) {
         _filter = filter
@@ -231,6 +236,10 @@ struct FilterSheet: View {
                         DatePicker("End", selection: $draft.end, displayedComponents: .date)
                     }
                 }
+                if !valid {
+                    Text("Enter valid amounts and a date range with the start before the end.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
             }
             .navigationTitle("Filter")
             .navigationBarTitleDisplayMode(.inline)
@@ -243,6 +252,7 @@ struct FilterSheet: View {
                         filter = draft
                         dismiss()
                     }
+                    .disabled(!valid)
                 }
             }
         }

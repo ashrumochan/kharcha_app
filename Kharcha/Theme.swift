@@ -5,6 +5,12 @@ enum KharchaColor {
     static let accent = Color("AccentColor")
     static let canvas = Color(uiColor: .systemGroupedBackground)
     static let card = Color(uiColor: .secondarySystemGroupedBackground)
+    static let heroStart = Color(red: 0.02, green: 0.39, blue: 0.35)
+    static let heroEnd = Color(red: 0.01, green: 0.25, blue: 0.24)
+
+    static var heroGradient: LinearGradient {
+        LinearGradient(colors: [heroStart, heroEnd], startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
 
     static func category(_ category: SpendCategory) -> Color {
         switch category {
@@ -98,14 +104,18 @@ enum MoneyFormat {
     }
 
     static func parse(_ text: String) -> Decimal? {
-        let cleaned = text
+        let currencyStripped = text
             .replacingOccurrences(of: "₹", with: "")
             .replacingOccurrences(of: "Rs.", with: "")
             .replacingOccurrences(of: "Rs", with: "")
-            .replacingOccurrences(of: ",", with: "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleaned.isEmpty else { return nil }
-        return Decimal(string: cleaned, locale: Locale(identifier: "en_US_POSIX"))
+        guard currencyStripped.range(of: #"^[+-]?(?:(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})*,\d{3})(?:\.\d{0,2})?|\.\d{1,2})$"#,
+                                     options: .regularExpression) != nil else { return nil }
+        let cleaned = currencyStripped.replacingOccurrences(of: ",", with: "")
+        guard cleaned.range(of: #"^[+-]?(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$"#, options: .regularExpression) != nil,
+              let value = Decimal(string: cleaned, locale: Locale(identifier: "en_US_POSIX")),
+              abs(value) <= 1_000_000_000_000 else { return nil }
+        return value
     }
 
     static func editable(_ value: Decimal) -> String {
@@ -115,6 +125,10 @@ enum MoneyFormat {
 }
 
 enum MonthTitle {
+    static func shifted(_ date: Date, by months: Int, calendar: Calendar) -> Date? {
+        guard let start = calendar.dateInterval(of: .month, for: date)?.start else { return nil }
+        return calendar.date(byAdding: .month, value: months, to: start)
+    }
     static func comparison(for summary: MonthSummary, calendar: Calendar = .current) -> String {
         let previous = calendar.date(byAdding: .month, value: -1, to: summary.monthStart) ?? summary.monthStart
         let name = previous.formatted(.dateTime.month(.wide))

@@ -36,6 +36,11 @@ final class InsightsTests: XCTestCase {
         XCTAssertEqual(summary.spend, 40)
     }
 
+    func testComparisonUsesMagnitudeOfNegativePreviousSpend() {
+        XCTAssertEqual(SpendMath.changeFraction(current: 100, previous: -100), 2)
+        XCTAssertEqual(SpendMath.changeFraction(current: -200, previous: -100), -1)
+    }
+
     func testCategoryDrillDownKeepsTheMonth() {
         let entries = [
             item(10, 2026, 12, 1, .transport, .debit),

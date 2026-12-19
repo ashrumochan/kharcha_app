@@ -8,14 +8,14 @@ final class KharchaStoreTests: XCTestCase {
         let container = try KharchaStore.makeContainer(inMemory: true)
         let context = container.mainContext
         let now = Date(timeIntervalSince1970: 1_766_000_000)
-        KharchaStore.prepare(context: context, now: now)
+        try KharchaStore.prepare(context: context, now: now)
         let first = try context.fetchCount(FetchDescriptor<Transaction>())
         XCTAssertGreaterThan(first, 20)
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<AppSettings>()), 1)
         let settings = try XCTUnwrap(try context.fetch(FetchDescriptor<AppSettings>()).first)
         XCTAssertTrue(settings.didSeedSampleData)
 
-        KharchaStore.prepare(context: context, now: now)
+        try KharchaStore.prepare(context: context, now: now)
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<Transaction>()), first)
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<AppSettings>()), 1)
     }
@@ -23,21 +23,21 @@ final class KharchaStoreTests: XCTestCase {
     func testDeletingEverythingDoesNotResurrectSamples() throws {
         let container = try KharchaStore.makeContainer(inMemory: true)
         let context = container.mainContext
-        KharchaStore.prepare(context: context)
+        try KharchaStore.prepare(context: context)
         let transactions = try context.fetch(FetchDescriptor<Transaction>())
         for transaction in transactions {
             context.delete(transaction)
         }
         try context.save()
 
-        KharchaStore.prepare(context: context)
+        try KharchaStore.prepare(context: context)
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<Transaction>()), 0)
     }
 
     func testSeedingCanBeDisabledForCloudStores() throws {
         let container = try KharchaStore.makeContainer(inMemory: true)
         let context = container.mainContext
-        KharchaStore.prepare(context: context, seedSamples: false)
+        try KharchaStore.prepare(context: context, seedSamples: false)
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<Transaction>()), 0)
         let settings = try XCTUnwrap(try context.fetch(FetchDescriptor<AppSettings>()).first)
         XCTAssertTrue(settings.didSeedSampleData)

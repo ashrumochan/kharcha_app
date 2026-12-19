@@ -1,9 +1,21 @@
 import Foundation
 
+private extension ISO8601DateFormatter {
+    static let kharchaTimestamp: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }()
+}
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
+}
+
 // MARK: - Export
 
 public enum CSVExporter {
-    public static let header = "Date,Time,Type,Amount,Currency,Merchant,Category,Payment Method,Notes,Source,Original Alert"
+    public static let header = "Date,Time,Type,Amount,Currency,Merchant,Category,Payment Method,Notes,Source,Original Alert,Timestamp"
 
     public static func string(
         entries: [LedgerEntry],
@@ -34,8 +46,9 @@ public enum CSVExporter {
                 entry.category.rawValue,
                 entry.paymentMethod,
                 entry.notes,
-                entry.source.title,
-                entry.rawAlertText ?? ""
+                (entry.originalSource ?? entry.source).title,
+                entry.rawAlertText ?? "",
+                ISO8601DateFormatter.kharchaTimestamp.string(from: entry.occurredAt)
             ]
             lines.append(fields.map(escape).joined(separator: ","))
         }
@@ -131,12 +144,17 @@ public enum CSVImporter {
             )
         }
 
-        let delimiter = detectDelimiter(in: content)
+        var declaredDelimiter: Character?
         if content.lowercased().hasPrefix("sep="), let newline = content.firstIndex(of: "\n") {
+            let declaration = content[..<newline].dropFirst(4)
+            if declaration.count == 1 { declaredDelimiter = declaration.first }
             content = String(content[content.index(after: newline)...])
         }
+        let delimiter = declaredDelimiter ?? detectDelimiter(in: content)
 
-        let rows = parseRows(content, delimiter: delimiter)
+        guard let rows = parseRows(content, delimiter: delimiter) else {
+            return CSVImportResult(entries: [], totalRows: 0, skippedRows: 0, warnings: ["The CSV contains an unclosed quoted field."])
+        }
         guard !rows.isEmpty else {
             return CSVImportResult(entries: [], totalRows: 0, skippedRows: 0, warnings: ["No rows were found."])
         }
@@ -165,20 +183,39 @@ public enum CSVImporter {
             )
         }
 
-        let dataRows = Array(rows.dropFirst(headerIndex + 1))
+        let dataRows = rows.dropFirst(headerIndex + 1)
+        // A negative untyped amount signals the common signed convention:
+        // outflows are negative and inflows are positive.
+        let usesSignedAmounts = columns.amount != nil && dataRows.contains { row in
+            isINR(cell(row, columns.currency)) && cell(row, columns.type).isEmpty && cell(row, columns.debit).isEmpty
+                && cell(row, columns.credit).isEmpty
+                && (ISO8601DateFormatter.kharchaTimestamp.date(from: cell(row, columns.timestamp))
+                    ?? parseDate(cell(row, columns.date), time: cell(row, columns.time), calendar: calendar)) != nil
+                && cell(row, columns.amount).range(of: #"\b(?:cr|dr)\b"#, options: [.regularExpression, .caseInsensitive]) == nil
+                && (parseAmount(cell(row, columns.amount)) ?? 0) < 0
+        }
         var entries: [LedgerEntry] = []
         var rowWarnings: [String] = []
         var skipped = 0
+        var foreignCurrencyRows = 0
+        var assumedDebitRows = 0
 
         for (offset, row) in dataRows.enumerated() {
             if row.allSatisfy({ $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) { continue }
             let rowNumber = headerIndex + offset + 2
+            let currency = cell(row, columns.currency).lowercased()
+            if !isINR(currency) {
+                skipped += 1
+                foreignCurrencyRows += 1
+                continue
+            }
             let dateRaw = cell(row, columns.date)
             let amountRaw = cell(row, columns.amount)
             let debitRaw = cell(row, columns.debit)
             let creditRaw = cell(row, columns.credit)
 
-            guard let date = parseDate(dateRaw, time: cell(row, columns.time), calendar: calendar) else {
+            let timestamp = ISO8601DateFormatter.kharchaTimestamp.date(from: cell(row, columns.timestamp))
+            guard let date = timestamp ?? parseDate(dateRaw, time: cell(row, columns.time), calendar: calendar) else {
                 skipped += 1
                 if rowWarnings.count < 3 {
                     rowWarnings.append("Row \(rowNumber): skipped because the date could not be read.")
@@ -233,12 +270,16 @@ public enum CSVImporter {
                 direction = columnDirection
             } else if let typeDirection {
                 direction = typeDirection
+            } else if usesSignedAmounts, let amountValue {
+                direction = amountValue < 0 ? .debit : .credit
             } else {
                 // No type column or suffix: single-amount rows default to debit.
                 direction = .debit
+                assumedDebitRows += 1
             }
 
-            let merchant = extractMerchant(raw: rawMerchant, fallback: notesRaw)
+            let isKharchaExport = columns.source != nil && columns.originalAlert != nil
+            let merchant = isKharchaExport && !rawMerchant.isEmpty ? rawMerchant : extractMerchant(raw: rawMerchant, fallback: notesRaw)
             var notes = notesRaw
             if notes.isEmpty, !rawMerchant.isEmpty,
                MerchantNormalizer.key(for: rawMerchant) != MerchantNormalizer.key(for: merchant) {
@@ -271,14 +312,30 @@ public enum CSVImporter {
                     category: category,
                     direction: direction,
                     source: .csv,
-                    rawAlertText: nil
+                    rawAlertText: cell(row, columns.originalAlert).nilIfEmpty,
+                    originalSource: TransactionSource.allCases.first {
+                        $0.title.caseInsensitiveCompare(cell(row, columns.source)) == .orderedSame
+                            || $0.rawValue.caseInsensitiveCompare(cell(row, columns.source)) == .orderedSame
+                    }
                 )
             )
         }
 
         var warnings = rowWarnings
+        if foreignCurrencyRows > 0 {
+            warnings.append("Skipped \(foreignCurrencyRows) row(s) with a currency other than INR. Convert them to INR before importing.")
+        }
+        if usesSignedAmounts {
+            warnings.append("Untyped amounts were interpreted as signed values: negative for expenses and positive for income.")
+        }
+        if assumedDebitRows > 0 {
+            warnings.append("\(assumedDebitRows) row(s) had no direction. They were treated as expenses. Check these rows before importing.")
+        }
         if skipped > 0 {
-            warnings.append("Skipped \(skipped) row\(skipped == 1 ? "" : "s") without a readable date or amount.")
+            let unreadable = skipped - foreignCurrencyRows
+            if unreadable > 0 {
+                warnings.append("Skipped \(unreadable) row\(unreadable == 1 ? "" : "s") without a readable date or amount.")
+            }
         }
         return CSVImportResult(
             entries: entries.sorted { $0.occurredAt > $1.occurredAt },
@@ -295,12 +352,16 @@ public enum CSVImporter {
         var time: Int?
         var merchant: Int?
         var amount: Int?
+        var currency: Int?
         var debit: Int?
         var credit: Int?
         var type: Int?
         var category: Int?
         var payment: Int?
         var notes: Int?
+        var source: Int?
+        var originalAlert: Int?
+        var timestamp: Int?
     }
 
     private static func resolveColumns(_ row: [String]) -> ColumnMap {
@@ -317,12 +378,16 @@ public enum CSVImporter {
             time: find(["time", "transaction time", "txn time", "value time"]),
             merchant: find(["merchant", "merchant name", "payee", "payee name", "beneficiary", "description", "narration", "transaction description", "transaction details", "transaction remarks", "particulars", "remarks", "details", "name"]),
             amount: find(["amount", "transaction amount", "txn amount", "amount inr", "amount rs", "transaction amt", "amt", "value"]),
+            currency: find(["currency", "currency code", "ccy"]),
             debit: find(["debit", "debit amount", "debit amt", "debit amount inr", "withdrawal", "withdrawal amt", "withdrawal amount", "withdrawal amt inr", "withdrawal amount inr", "dr", "withdrawn", "money out", "outflow"]),
             credit: find(["credit", "credit amount", "credit amt", "credit amount inr", "deposit", "deposit amt", "deposit amount", "deposit amt inr", "deposit amount inr", "cr", "deposited", "money in", "inflow"]),
             type: find(["type", "transaction type", "txn type", "dr cr", "drcr", "debit credit", "debit credit indicator", "direction", "transaction kind"]),
             category: find(["category", "bucket"]),
             payment: find(["payment method", "payment", "account", "account payment method", "mode", "payment mode", "method", "instrument"]),
-            notes: find(["notes", "note", "memo", "additional info", "additional information", "comments", "comment", "remarks", "details"])
+            notes: find(["notes", "note", "memo", "additional info", "additional information", "comments", "comment", "remarks", "details"]),
+            source: find(["source"]),
+            originalAlert: find(["original alert"]),
+            timestamp: find(["timestamp"])
         )
     }
 
@@ -337,9 +402,21 @@ public enum CSVImporter {
         return row[index].trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    private static func isINR(_ currency: String) -> Bool {
+        let normalized = currency.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        return normalized.isEmpty || ["inr", "₹", "rs", "rs.", "rupee", "rupees", "indian rupee", "indian rupees"].contains(normalized)
+    }
+
     // MARK: Parsing helpers
 
     private static func detectDelimiter(in text: String) -> Character {
+        let sample = text.split(separator: "\n", omittingEmptySubsequences: false).prefix(15).joined(separator: "\n")
+        for delimiter: Character in [",", ";", "\t", "|"] {
+            if let rows = parseRows(sample, delimiter: delimiter), rows.contains(where: { row in
+                let columns = resolveColumns(row)
+                return columns.date != nil && (columns.amount != nil || columns.debit != nil || columns.credit != nil)
+            }) { return delimiter }
+        }
         let firstLine = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? text
         var best: Character = ","
         var bestCount = 0
@@ -353,21 +430,21 @@ public enum CSVImporter {
         return best
     }
 
-    private static func parseRows(_ text: String, delimiter: Character) -> [[String]] {
-        let characters = Array(text)
+    private static func parseRows(_ text: String, delimiter: Character) -> [[String]]? {
         var rows: [[String]] = []
         var row: [String] = []
         var field = ""
         var inQuotes = false
-        var index = 0
+        var index = text.startIndex
 
-        while index < characters.count {
-            let character = characters[index]
+        while index < text.endIndex {
+            let character = text[index]
+            let next = text.index(after: index)
             if inQuotes {
                 if character == "\"" {
-                    if index + 1 < characters.count, characters[index + 1] == "\"" {
+                    if next < text.endIndex, text[next] == "\"" {
                         field.append("\"")
-                        index += 1
+                        index = next
                     } else {
                         inQuotes = false
                     }
@@ -387,8 +464,9 @@ public enum CSVImporter {
             } else {
                 field.append(character)
             }
-            index += 1
+            index = text.index(after: index)
         }
+        guard !inQuotes else { return nil }
         if !field.isEmpty || !row.isEmpty {
             row.append(field)
             rows.append(row)
@@ -425,6 +503,8 @@ public enum CSVImporter {
         }
         if value.contains("-") { negative = true }
 
+        let pattern = #"(?i)^\s*[+-]?\s*(?:₹|rs\.?|inr)?\s*(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})*,\d{3})(?:\.\d{1,2})?\s*(?:cr|dr)?\s*$"#
+        guard value.range(of: pattern, options: .regularExpression) != nil else { return nil }
         let cleaned = value.replacingOccurrences(of: "[^0-9.]", with: "", options: .regularExpression)
         guard cleaned.contains(where: \.isNumber),
               let number = Decimal(string: cleaned, locale: Locale(identifier: "en_US_POSIX")) else {

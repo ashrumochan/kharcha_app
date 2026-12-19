@@ -19,12 +19,15 @@ struct SettingsView: View {
     @State private var lockEnabled = false
     @State private var didLoadLock = false
     @State private var exportDocument: CSVExportDocument?
+    @State private var confirmRemoveSamples = false
+    @State private var importing = false
+    @State private var possibleDuplicates: Set<Int> = []
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    Text("Kharcha cannot read SMS, iMessage, email, or other apps’ notifications by itself. iOS does not allow it. Alerts are added when you type them, paste them, share them to Kharcha from the Share Sheet, open a Shortcut link, or let a Shortcuts Message automation pass matching message text to Kharcha. Parsing, categorising and storage happen on this iPhone.")
+                    Text("Kharcha cannot read your inbox. Paste or share alerts, or use a Shortcuts Message automation to log them.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 } header: {
@@ -37,10 +40,8 @@ struct SettingsView: View {
                     } label: {
                         Label("Automatic logging with Shortcuts", systemImage: "bolt.badge.automatic")
                     }
-                    LabeledContent("Manual entry & review", value: "Available")
-                    LabeledContent("Share Sheet", value: "Available")
                     LabeledContent("Shortcuts link", value: "kharcha://import")
-                    Text("Set up a Shortcuts Message automation once and matching bank alerts are recorded automatically. Email alerts can be shared to Kharcha from Mail.")
+                    Text("You can also share email alerts from Mail or paste them in Add.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -111,14 +112,15 @@ struct SettingsView: View {
                     LabeledContent("Currency", value: settings.first?.currencyCode ?? "INR")
                     LabeledContent("Storage", value: iCloudSync ? "iCloud (applies next launch)" : "On device")
                     Button(role: .destructive) {
-                        removeSampleData()
+                        confirmRemoveSamples = true
                     } label: {
                         Label("Remove sample transactions", systemImage: "trash")
                     }
                     .disabled(!transactions.contains { $0.source == .sample })
                     Button {
-                        MerchantMemory.clearRules(in: context)
-                        notice = SettingsNotice(title: "Learned categories cleared", message: "Merchant category corrections were removed. The built-in rules still apply.")
+                        if PersistenceController.shared.perform(context, changes: { try MerchantMemory.clearRules(in: context) }) {
+                            notice = SettingsNotice(title: "Learned categories cleared", message: "Merchant category corrections were removed.")
+                        }
                     } label: {
                         Label("Reset learned categories (\(rules.count))", systemImage: "arrow.counterclockwise")
                     }
@@ -129,7 +131,7 @@ struct SettingsView: View {
                     LabeledContent("Version", value: "1.0")
                     Button("Show the introduction again") {
                         settings.first?.hasCompletedOnboarding = false
-                        try? context.save()
+                        PersistenceController.shared.save(context)
                     }
                     Text("Kharcha is a local-first expense tracker designed for India. It does not connect to your bank and never asks for banking credentials.")
                         .font(.footnote)
@@ -137,6 +139,14 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
+            .storageErrorAlert()
+            .confirmationDialog("Remove sample transactions?", isPresented: $confirmRemoveSamples, titleVisibility: .visible) {
+                Button("Remove samples", role: .destructive, action: removeSampleData)
+                Button("Cancel", role: .cancel) {}
+            }
+            .overlay {
+                if importing { ProgressView("Reading CSV…").padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12)) }
+            }
             .onAppear {
                 if !didLoadLock {
                     didLoadLock = true
@@ -152,8 +162,10 @@ struct SettingsView: View {
                 switch result {
                 case .success:
                     notice = SettingsNotice(title: "Exported", message: "Your CSV file was saved to the location you chose.")
-                case .failure:
-                    notice = SettingsNotice(title: "Export cancelled", message: "No file was saved.")
+                case .failure(let error):
+                    if !Self.isCancelled(error) {
+                        notice = SettingsNotice(title: "Export did not complete", message: error.localizedDescription)
+                    }
                 }
                 exportDocument = nil
             }
@@ -165,7 +177,7 @@ struct SettingsView: View {
                 handleImport(result)
             }
             .sheet(item: $importResult) { result in
-                CSVImportPreviewView(result: result) { accepted in
+                CSVImportPreviewView(result: result, possibleDuplicates: possibleDuplicates) { accepted in
                     importEntries(accepted)
                     importResult = nil
                 }
@@ -214,36 +226,57 @@ struct SettingsView: View {
 
     private func handleImport(_ result: Result<[URL], Error>) {
         switch result {
-        case .failure:
-            notice = SettingsNotice(title: "Import cancelled", message: "No file was opened.")
+        case .failure(let error):
+            if !Self.isCancelled(error) {
+                notice = SettingsNotice(title: "Could not open file", message: error.localizedDescription)
+            }
         case .success(let urls):
             guard let url = urls.first else { return }
-            let accessing = url.startAccessingSecurityScopedResource()
-            defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-            do {
-                let data = try Data(contentsOf: url)
-                let parsed = CSVImporter.parse(
-                    data: data,
-                    rules: KharchaStore.ruleMap(rules)
-                )
-                let deduped = DuplicateDetector.removingDuplicates(
-                    from: parsed.entries,
-                    existing: transactions.map(\.ledgerEntry)
-                )
-                var warnings = parsed.warnings
-                if deduped.skipped > 0 {
-                    warnings.append("\(deduped.skipped) duplicate row\(deduped.skipped == 1 ? " was" : "s were") skipped because the same transaction is already recorded.")
+            guard !importing else { return }
+            importing = true
+            let ruleSnapshot = KharchaStore.ruleMap(rules)
+            let existing = transactions.map(\.ledgerEntry)
+            Task {
+                let result = await Task.detached(priority: .userInitiated) {
+                    let accessing = url.startAccessingSecurityScopedResource()
+                    defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+                    do {
+                        let data = try Data(contentsOf: url)
+                        let parsed = CSVImporter.parse(data: data, rules: ruleSnapshot)
+                        let deduped = DuplicateDetector.removingDuplicates(
+                            from: parsed.entries, existing: existing, confirmedOnly: true
+                        )
+                        let possible = DuplicateDetector.possibleDuplicateIndices(in: deduped.accepted, existing: existing)
+                        var warnings = parsed.warnings
+                        if deduped.skipped > 0 {
+                            warnings.append("\(deduped.skipped) identical alerts were skipped.")
+                        }
+                        if !possible.isEmpty {
+                            warnings.append("Possible duplicates are marked below. Uncheck any you do not want to import.")
+                        }
+                        let result = CSVImportResult(entries: deduped.accepted, totalRows: parsed.totalRows,
+                                                     skippedRows: parsed.skippedRows + deduped.skipped, warnings: warnings)
+                        return Result<(CSVImportResult, Set<Int>), Error>.success((result, possible))
+                    } catch {
+                        return Result<(CSVImportResult, Set<Int>), Error>.failure(error)
+                    }
+                }.value
+                importing = false
+                switch result {
+                case .success(let (parsed, possible)):
+                    possibleDuplicates = possible
+                    importResult = parsed
+                case .failure(let error):
+                    notice = SettingsNotice(title: "Could not read file", message: error.localizedDescription)
                 }
-                importResult = CSVImportResult(
-                    entries: deduped.accepted,
-                    totalRows: parsed.totalRows,
-                    skippedRows: parsed.skippedRows + deduped.skipped,
-                    warnings: warnings
-                )
-            } catch {
-                notice = SettingsNotice(title: "Could not read file", message: "The selected file could not be opened.")
             }
         }
+    }
+
+    private static func isCancelled(_ error: Error) -> Bool {
+        let error = error as NSError
+        return error.domain == NSCocoaErrorDomain && error.code == NSUserCancelledError
+            || error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled
     }
 
     private func importEntries(_ entries: [LedgerEntry]) {
@@ -252,7 +285,7 @@ struct SettingsView: View {
         // rows that match something saved in the meantime.
         let deduped = DuplicateDetector.removingDuplicates(
             from: entries,
-            existing: transactions.map(\.ledgerEntry)
+            existing: transactions.map(\.ledgerEntry), confirmedOnly: true
         )
         guard !deduped.accepted.isEmpty else {
             notice = SettingsNotice(
@@ -265,7 +298,7 @@ struct SettingsView: View {
         for entry in deduped.accepted {
             context.insert(Transaction(entry: entry, createdAt: now))
         }
-        try? context.save()
+        guard PersistenceController.shared.save(context) else { return }
         var message = "\(deduped.accepted.count) transaction\(deduped.accepted.count == 1 ? "" : "s") added from the CSV file."
         if deduped.skipped > 0 {
             message += " \(deduped.skipped) duplicate\(deduped.skipped == 1 ? " was" : "s were") skipped."
@@ -279,7 +312,7 @@ struct SettingsView: View {
         for transaction in samples {
             context.delete(transaction)
         }
-        try? context.save()
+        guard PersistenceController.shared.save(context) else { return }
         notice = SettingsNotice(title: "Sample data removed", message: "\(samples.count) sample transaction\(samples.count == 1 ? "" : "s") deleted. Your own entries were kept.")
     }
 }
@@ -310,9 +343,13 @@ struct CSVExportDocument: FileDocument {
 
 struct CSVImportPreviewView: View {
     let result: CSVImportResult
+    let possibleDuplicates: Set<Int>
     var onDecision: ([LedgerEntry]) -> Void
+    @State private var excluded: Set<Int> = []
 
-    private var previewEntries: [LedgerEntry] { Array(result.entries.prefix(50)) }
+    private var selected: [LedgerEntry] {
+        result.entries.enumerated().filter { !excluded.contains($0.offset) }.map(\.element)
+    }
 
     var body: some View {
         NavigationStack {
@@ -332,11 +369,16 @@ struct CSVImportPreviewView: View {
                 } footer: {
                     Text(result.isEmpty
                          ? "Nothing can be imported from this file."
-                         : "Review the first rows below. Categories were suggested automatically and can be changed later.")
+                         : "Review the transactions below. Uncheck any rows to exclude them.")
                 }
                 if !result.entries.isEmpty {
-                    Section("First \(previewEntries.count) rows") {
-                        ForEach(Array(previewEntries.enumerated()), id: \.offset) { _, entry in
+                    Section("Transactions") {
+                        ForEach(result.entries.indices, id: \.self) { index in
+                            let entry = result.entries[index]
+                            Toggle(isOn: Binding(
+                                get: { !excluded.contains(index) },
+                                set: { if $0 { excluded.remove(index) } else { excluded.insert(index) } }
+                            )) {
                             HStack(spacing: 12) {
                                 Image(systemName: entry.category.symbolName)
                                     .foregroundStyle(KharchaColor.category(entry.category))
@@ -352,6 +394,10 @@ struct CSVImportPreviewView: View {
                                     .font(.subheadline.monospacedDigit())
                             }
                             .accessibilityElement(children: .combine)
+                            if possibleDuplicates.contains(index) {
+                                Text("Possible duplicate").font(.caption).foregroundStyle(.orange)
+                            }
+                            }
                         }
                     }
                 }
@@ -363,8 +409,8 @@ struct CSVImportPreviewView: View {
                     Button("Cancel") { onDecision([]) }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Import \(result.entries.count)") { onDecision(result.entries) }
-                        .disabled(result.entries.isEmpty)
+                    Button("Import \(selected.count)") { onDecision(selected) }
+                        .disabled(selected.isEmpty)
                 }
             }
         }

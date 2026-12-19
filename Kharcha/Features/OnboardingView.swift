@@ -12,7 +12,7 @@ struct OnboardingView: View {
                 pageView(
                     symbol: "lock.shield",
                     title: "Your alerts stay yours",
-                    message: "iOS does not let apps open your SMS, iMessage, email, or other apps’ notifications. Kharcha itself never reads your inbox. You can still get automatic logging by adding a Shortcuts Message automation that passes matching bank alerts to Kharcha — setup is in Settings → Automatic logging."
+                    message: "Kharcha never reads your inbox. To log bank alerts automatically, set up a Shortcuts Message automation in Settings → Automatic logging."
                 )
                 .tag(0)
                 pageView(
@@ -52,6 +52,7 @@ struct OnboardingView: View {
     }
 
     private func pageView(symbol: String, title: String, message: String) -> some View {
+        ScrollView {
         VStack(alignment: .leading, spacing: 18) {
             Image(systemName: symbol)
                 .font(.system(size: 44))
@@ -62,9 +63,9 @@ struct OnboardingView: View {
             Text(message)
                 .font(.body)
                 .foregroundStyle(.secondary)
-            Spacer()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(28)
+        }
     }
 }

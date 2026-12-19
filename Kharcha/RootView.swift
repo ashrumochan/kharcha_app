@@ -11,6 +11,7 @@ struct RootView: View {
     @State private var lock = AppLockController()
     @State private var didPrepare = false
     @State private var startupNotice: String?
+    @State private var storage = PersistenceController.shared
     let startupMessage: String?
 
     var body: some View {
@@ -37,13 +38,17 @@ struct RootView: View {
             didPrepare = true
             _ = PersistenceController.shared
             if settings.isEmpty {
-                KharchaStore.prepare(context: context, seedSamples: !PersistenceController.shared.usedCloudKit)
+                do {
+                    try KharchaStore.prepare(context: context, seedSamples: !storage.usedCloudKit)
+                } catch {
+                    startupNotice = "Could not prepare your data. \(error.localizedDescription)"
+                }
             }
             if let startupMessage {
                 startupNotice = startupMessage
             }
             consumeSharedImport()
-            if router.openAdd, settings.first?.hasCompletedOnboarding == true {
+            if router.pendingAlert != nil, settings.first?.hasCompletedOnboarding == true {
                 tab = .add
             }
         }
@@ -54,8 +59,8 @@ struct RootView: View {
             }
         }
         .onOpenURL(perform: openImport)
-        .onChange(of: router.openAdd) { _, shouldOpen in
-            if shouldOpen, settings.first?.hasCompletedOnboarding == true {
+        .onChange(of: router.revision) { _, _ in
+            if settings.first?.hasCompletedOnboarding == true {
                 tab = .add
             }
         }
@@ -66,6 +71,14 @@ struct RootView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(startupNotice ?? "")
+        }
+        .alert("Could not save", isPresented: Binding(
+            get: { storage.saveError != nil },
+            set: { if !$0 { storage.saveError = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(storage.saveError ?? "")
         }
     }
 
@@ -95,19 +108,18 @@ struct RootView: View {
         } else {
             context.insert(AppSettings(hasCompletedOnboarding: true))
         }
-        try? context.save()
-        if let text = SharedImportStore.consume() {
+        guard storage.save(context) else { return }
+        while let text = SharedImportStore.consume() {
             router.route(text: text, source: .share)
         }
         if router.pendingAlert != nil {
-            router.openAdd = true
             tab = .add
         }
     }
 
     private func consumeSharedImport() {
         guard settings.first?.hasCompletedOnboarding == true else { return }
-        if let text = SharedImportStore.consume() {
+        while let text = SharedImportStore.consume() {
             router.route(text: text, source: .share)
         }
     }

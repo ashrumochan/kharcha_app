@@ -107,7 +107,13 @@ final class ShareViewController: UIViewController {
     }
 
     private func store(_ text: String) {
-        SharedImportStore.save(text: text)
+        guard SharedImportStore.save(text: text) else {
+            statusLabel.text = "Could not save to Kharcha"
+            detailLabel.text = "Open Kharcha and paste the alert into Add."
+            doneButton.setTitle("Close", for: .normal)
+            doneButton.isHidden = false
+            return
+        }
         statusLabel.text = "Saved for Kharcha"
         detailLabel.text = "Open Kharcha and the shared text will be parsed on the Add tab for you to review. Nothing was uploaded."
         doneButton.isHidden = false

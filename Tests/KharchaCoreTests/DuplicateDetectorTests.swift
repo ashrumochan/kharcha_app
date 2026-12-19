@@ -57,6 +57,39 @@ final class DuplicateDetectorTests: XCTestCase {
         XCTAssertEqual(result.skipped, 2)
     }
 
+    func testIndexedConfirmedDeduplicationMatchesIndividualChecks() {
+        let base = date(2026, 12, 18, 12, 0)
+        let batch = (0..<100).map { i in
+            entry(amount: 250, date: base.addingTimeInterval(Double(i * 173)),
+                  raw: i % 3 == 0 ? "Paid Rs 250 ref 123456789" : "Paid Rs 250")
+        }
+        var expected: [LedgerEntry] = []
+        for item in batch where DuplicateDetector.confirmedDuplicate(of: item, in: expected) == nil {
+            expected.append(item)
+        }
+        let result = DuplicateDetector.removingDuplicates(from: batch, existing: [], confirmedOnly: true)
+        XCTAssertEqual(result.accepted, expected)
+        XCTAssertEqual(result.skipped, batch.count - expected.count)
+    }
+
+    func testPossibleDuplicateIndexMatchesIndividualChecks() {
+        let base = date(2026, 12, 18, 12, 0)
+        let existing = [entry(amount: 250, date: base, raw: "Paid Rs 250 at Swiggy")]
+        let candidates = [
+            entry(amount: 250, date: base.addingTimeInterval(299)),
+            entry(amount: 250, date: base.addingTimeInterval(601)),
+            entry(amount: 250, date: base.addingTimeInterval(86_400), raw: "Paid Rs 250 at SWIGGY"),
+            entry(amount: 250, date: base, merchant: "Zomato")
+        ]
+        var known = existing
+        var expected: Set<Int> = []
+        for (index, item) in candidates.enumerated() {
+            if DuplicateDetector.duplicate(of: item, in: known) != nil { expected.insert(index) }
+            known.append(item)
+        }
+        XCTAssertEqual(DuplicateDetector.possibleDuplicateIndices(in: candidates, existing: existing), expected)
+    }
+
     private func entry(
         amount: Decimal,
         date: Date,

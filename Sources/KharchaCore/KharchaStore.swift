@@ -27,9 +27,9 @@ public enum KharchaStore {
         context: ModelContext,
         now: Date = Date(),
         seedSamples: Bool = true
-    ) {
+    ) throws {
         let settings: AppSettings
-        if let existing = (try? context.fetch(FetchDescriptor<AppSettings>()))?.first {
+        if let existing = try context.fetch(FetchDescriptor<AppSettings>()).first {
             settings = existing
         } else {
             let created = AppSettings()
@@ -38,7 +38,7 @@ public enum KharchaStore {
         }
 
         if !settings.didSeedSampleData {
-            let transactionCount = (try? context.fetchCount(FetchDescriptor<Transaction>())) ?? 0
+            let transactionCount = try context.fetchCount(FetchDescriptor<Transaction>())
             if seedSamples && transactionCount == 0 {
                 for entry in SampleData.entries(reference: now) {
                     context.insert(Transaction(entry: entry, createdAt: now))
@@ -46,12 +46,12 @@ public enum KharchaStore {
             }
             settings.didSeedSampleData = true
         }
-        try? context.save()
+        try context.save()
     }
 
     public static func ruleMap(_ rules: [MerchantRule]) -> [String: SpendCategory] {
         var map: [String: SpendCategory] = [:]
-        for rule in rules {
+        for rule in rules.sorted(by: { $0.updatedAt < $1.updatedAt }) {
             map[rule.merchantKey] = rule.category
         }
         return map

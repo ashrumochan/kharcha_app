@@ -8,23 +8,14 @@ struct ReportsView: View {
     @State private var month = Date()
     private let calendar = Calendar.current
 
-    private var entries: [LedgerEntry] {
-        transactions.map(\.ledgerEntry)
-    }
-
-    private var summary: MonthSummary {
-        Insights.summary(entries: entries, month: month, calendar: calendar)
-    }
-
-    private var trend: [MonthlyTotal] {
-        Insights.monthlyTotals(entries: entries, endingAt: month, months: 6, calendar: calendar)
-    }
-
     private var isCurrentMonth: Bool {
         calendar.isDate(month, equalTo: Date(), toGranularity: .month)
     }
 
     var body: some View {
+        let entries = transactions.map(\.ledgerEntry)
+        let summary = Insights.summary(entries: entries, month: month, calendar: calendar)
+        let trend = Insights.monthlyTotals(entries: entries, endingAt: month, months: 6, calendar: calendar)
         NavigationStack {
             List {
                 Section {
@@ -96,21 +87,37 @@ struct ReportsView: View {
                     }
                 } else {
                     Section("By category") {
-                        Chart(summary.categoryTotals) { item in
-                            SectorMark(
-                                angle: .value("Spend", max(item.spend.chartValue, 0)),
-                                innerRadius: .ratio(0.55),
-                                angularInset: 1.5
-                            )
-                            .cornerRadius(4)
-                            .foregroundStyle(KharchaColor.category(item.category))
-                            .accessibilityLabel(item.category.rawValue)
-                            .accessibilityValue(MoneyFormat.string(item.spend))
+                        if summary.categoryTotals.contains(where: { $0.spend < 0 }) {
+                            Text("Negative values indicate net refunds.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                            Chart(summary.categoryTotals) { item in
+                                BarMark(
+                                    x: .value("Net spend", item.spend.chartValue),
+                                    y: .value("Category", item.category.rawValue)
+                                )
+                                .foregroundStyle(KharchaColor.category(item.category))
+                                .accessibilityLabel(item.category.rawValue)
+                                .accessibilityValue(MoneyFormat.string(item.spend))
+                            }
+                            .frame(height: max(120, CGFloat(summary.categoryTotals.count) * 36))
+                            .accessibilityLabel("Net spending by category")
+                        } else {
+                            Chart(summary.categoryTotals) { item in
+                                SectorMark(
+                                    angle: .value("Spend", item.spend.chartValue),
+                                    innerRadius: .ratio(0.55),
+                                    angularInset: 1.5
+                                )
+                                .cornerRadius(4)
+                                .foregroundStyle(KharchaColor.category(item.category))
+                                .accessibilityLabel(item.category.rawValue)
+                                .accessibilityValue(MoneyFormat.string(item.spend))
+                            }
+                            .frame(height: 210)
+                            .chartLegend(.hidden)
+                            .accessibilityLabel("Spending by category")
                         }
-                        .frame(height: 210)
-                        .chartLegend(.hidden)
-                        .accessibilityLabel("Spending by category")
-                        .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
                     }
                     Section("Categories") {
                         ForEach(summary.categoryTotals) { item in
@@ -140,7 +147,8 @@ struct ReportsView: View {
                 shiftMonth(by: -1)
             } label: {
                 Image(systemName: "chevron.left")
-                    .frame(width: 36, height: 36)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .accessibilityLabel("Previous month")
             Spacer()
@@ -151,7 +159,8 @@ struct ReportsView: View {
                 shiftMonth(by: 1)
             } label: {
                 Image(systemName: "chevron.right")
-                    .frame(width: 36, height: 36)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .disabled(isCurrentMonth)
             .accessibilityLabel("Next month")
@@ -161,7 +170,7 @@ struct ReportsView: View {
     }
 
     private func shiftMonth(by value: Int) {
-        guard let next = calendar.date(byAdding: .month, value: value, to: month) else { return }
+        guard let next = MonthTitle.shifted(month, by: value, calendar: calendar) else { return }
         if value > 0, next > Date(), !calendar.isDate(next, equalTo: Date(), toGranularity: .month) { return }
         month = next
     }
@@ -178,6 +187,7 @@ struct CategoryDetailView: View {
         transactions.filter {
             $0.category == category
                 && calendar.isDate($0.occurredAt, equalTo: month, toGranularity: .month)
+                && SpendMath.contribution($0.ledgerEntry) != 0
         }
     }
 

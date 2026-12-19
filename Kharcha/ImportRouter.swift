@@ -11,15 +11,19 @@ enum AppTab: Hashable {
 
 @Observable
 final class ImportRouter {
-    var pendingAlert: String?
-    var pendingSource: TransactionSource = .paste
-    var openAdd = false
+    private var queue: [(text: String, source: TransactionSource)] = []
+    private(set) var revision = UUID()
+    var pendingAlert: String? { queue.first?.text }
+    var pendingSource: TransactionSource { queue.first?.source ?? .paste }
+
+    func pop() {
+        if !queue.isEmpty { queue.removeFirst() }
+    }
 
     func route(text: String, source: TransactionSource) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        pendingAlert = trimmed
-        pendingSource = source
-        openAdd = true
+        queue.append((trimmed, source))
+        revision = UUID()
     }
 }

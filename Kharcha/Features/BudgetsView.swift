@@ -67,7 +67,7 @@ struct BudgetsView: View {
                                 if let budget = budgets.first(where: { $0.category == item.category }) {
                                     Button(role: .destructive) {
                                         context.delete(budget)
-                                        try? context.save()
+                                        PersistenceController.shared.save(context)
                                     } label: {
                                         Label("Delete", systemImage: "trash")
                                     }
@@ -83,6 +83,7 @@ struct BudgetsView: View {
             }
         }
         .navigationTitle("Budgets")
+        .storageErrorAlert()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -90,7 +91,7 @@ struct BudgetsView: View {
                 } label: {
                     Label("Add budget", systemImage: "plus")
                 }
-                .disabled(budgetableCategories.isEmpty && budgets.isEmpty)
+                .disabled(budgetableCategories.isEmpty)
             }
         }
         .sheet(item: $editorTarget) { target in
@@ -181,7 +182,7 @@ private struct BudgetEditorView: View {
                     LabeledContent("Category", value: category.rawValue)
                 } else {
                     Picker("Category", selection: $category) {
-                        ForEach(categories.isEmpty ? SpendCategory.budgetable : categories) { item in
+                        ForEach(categories) { item in
                             Label(item.rawValue, systemImage: item.symbolName).tag(item)
                         }
                     }
@@ -200,12 +201,13 @@ private struct BudgetEditorView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save)
-                        .disabled(limit == nil)
+                        .disabled(limit == nil || categories.isEmpty)
                 }
             }
             .onAppear(perform: load)
         }
         .presentationDetents([.medium])
+        .storageErrorAlert()
     }
 
     private var limit: Decimal? {
@@ -225,7 +227,7 @@ private struct BudgetEditorView: View {
     }
 
     private func save() {
-        guard let limit else { return }
+        guard let limit, categories.contains(category) else { return }
         switch target {
         case .new:
             context.insert(CategoryBudget(category: category, monthlyLimit: limit))
@@ -233,7 +235,6 @@ private struct BudgetEditorView: View {
             budget.monthlyLimit = limit
             budget.updatedAt = Date()
         }
-        try? context.save()
-        dismiss()
+        if PersistenceController.shared.save(context) { dismiss() }
     }
 }

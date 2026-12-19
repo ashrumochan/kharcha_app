@@ -187,11 +187,11 @@ final class AlertParserTests: XCTestCase {
         XCTAssertEqual(draft.merchantConfidence, .missing)
     }
 
-    func testNEFTTransferFallsBackToTransfers() {
+    func testNEFTDoesNotAssumeAnOwnedAccountTransfer() {
         let draft = parser.parse("Rs 5,000 debited from A/c XX1234 on 18-12-26 to NEFT Rahul Sharma")
         XCTAssertEqual(draft.amount, 5000)
         XCTAssertEqual(draft.paymentMethod, "NEFT · A/c XX1234")
         XCTAssertEqual(draft.direction, .debit)
-        XCTAssertEqual(draft.category, .transfers)
+        XCTAssertEqual(draft.category, .other)
     }
 }

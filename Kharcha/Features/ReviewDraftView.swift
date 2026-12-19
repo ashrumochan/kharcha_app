@@ -14,12 +14,14 @@ struct ReviewDraftView: View {
     @State private var pendingDuplicate: LedgerEntry?
     @State private var showDuplicateWarning = false
     let source: TransactionSource
+    let original: TransactionDraft
     var onSaved: () -> Void
 
     init(draft: TransactionDraft, source: TransactionSource, onSaved: @escaping () -> Void) {
         _draft = State(initialValue: draft)
         _amountText = State(initialValue: draft.amountConfidence == .missing ? "" : MoneyFormat.editable(draft.amount))
         self.source = source
+        self.original = draft
         self.onSaved = onSaved
     }
 
@@ -33,18 +35,19 @@ struct ReviewDraftView: View {
             Section("Amount") {
                 TextField("Amount", text: $amountText)
                     .keyboardType(.decimalPad)
-                confidenceRow("Amount", draft.amountConfidence)
+                confidenceRow("Amount", draft.amountConfidence, edited: (MoneyFormat.parse(amountText) ?? 0) != original.amount)
                 Picker("Type", selection: $draft.direction) {
                     ForEach(TransactionDirection.allCases) { item in
                         Text(item.title).tag(item)
                     }
                 }
-                confidenceRow("Type", draft.directionConfidence)
+                confidenceRow("Type", draft.directionConfidence, edited: draft.direction != original.direction)
             }
             Section("When") {
                 DatePicker("Date and time", selection: $draft.occurredAt)
-                confidenceRow("Date", draft.dateConfidence)
-                confidenceRow("Time", draft.timeConfidence)
+                confidenceRow("Date", draft.dateConfidence, edited: !Calendar.current.isDate(draft.occurredAt, inSameDayAs: original.occurredAt))
+                confidenceRow("Time", draft.timeConfidence, edited: Calendar.current.dateComponents([.hour, .minute], from: draft.occurredAt)
+                    != Calendar.current.dateComponents([.hour, .minute], from: original.occurredAt))
                 if draft.timeConfidence == .assumed {
                     Text("No time was found in the alert, so the current time or noon was used.")
                         .font(.footnote)
@@ -56,9 +59,9 @@ struct ReviewDraftView: View {
                     .onChange(of: draft.merchant) { _, _ in
                         refreshCategory()
                     }
-                confidenceRow("Merchant", draft.merchantConfidence)
+                confidenceRow("Merchant", draft.merchantConfidence, edited: draft.merchant != original.merchant)
                 TextField("Account or payment method", text: $draft.paymentMethod)
-                confidenceRow("Payment", draft.paymentConfidence)
+                confidenceRow("Payment", draft.paymentConfidence, edited: draft.paymentMethod != original.paymentMethod)
                 Picker("Category", selection: categoryBinding) {
                     ForEach(SpendCategory.allCases) { item in
                         Label(item.rawValue, systemImage: item.symbolName).tag(item)
@@ -85,6 +88,7 @@ struct ReviewDraftView: View {
             }
         }
         .navigationTitle("Review")
+        .storageErrorAlert()
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: draft.direction) { _, _ in
             refreshCategory()
@@ -131,21 +135,21 @@ struct ReviewDraftView: View {
         }
     }
 
-    private func confidenceRow(_ label: String, _ value: DetectionConfidence) -> some View {
+    private func confidenceRow(_ label: String, _ value: DetectionConfidence, edited: Bool = false) -> some View {
         HStack {
             Text(label)
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Spacer()
-            Label(value.title, systemImage: symbol(for: value))
+            Label(edited ? "Edited" : value.title, systemImage: edited ? "pencil.circle.fill" : symbol(for: value))
                 .font(.caption.weight(.medium))
-                .foregroundStyle(color(for: value))
+                .foregroundStyle(edited ? Color.accentColor : color(for: value))
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
-                .background(color(for: value).opacity(0.12), in: Capsule())
+                .background((edited ? Color.accentColor : color(for: value)).opacity(0.12), in: Capsule())
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(label): \(value.title)")
+        .accessibilityLabel("\(label): \(edited ? "Edited" : value.title)")
     }
 
     private func symbol(for value: DetectionConfidence) -> String {
@@ -187,11 +191,11 @@ struct ReviewDraftView: View {
 
     private func commit(_ entry: LedgerEntry) {
         context.insert(Transaction(entry: entry))
-        if categoryEdited {
-            MerchantMemory.remember(merchant: entry.merchant, category: entry.category, in: context)
-        } else {
-            try? context.save()
-        }
+        guard PersistenceController.shared.perform(context, changes: {
+            if categoryEdited {
+                try MerchantMemory.remember(merchant: entry.merchant, category: entry.category, in: context)
+            }
+        }) else { return }
         pendingDuplicate = nil
         onSaved()
         dismiss()

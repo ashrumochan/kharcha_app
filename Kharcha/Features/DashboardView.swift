@@ -5,58 +5,64 @@ import SwiftUI
 
 struct DashboardView: View {
     @Environment(\.modelContext) private var context
+    @Environment(ImportRouter.self) private var router
     @Query(sort: \Transaction.occurredAt, order: .reverse) private var transactions: [Transaction]
     @Query private var budgets: [CategoryBudget]
     @State private var month = Date()
     @State private var calendar = Calendar.current
-
-    private var entries: [LedgerEntry] {
-        transactions.map(\.ledgerEntry)
-    }
-
-    private var summary: MonthSummary {
-        Insights.summary(entries: entries, month: month, calendar: calendar)
-    }
-
-    private var limits: [BudgetLimit] {
-        budgets.map { BudgetLimit(category: $0.category, limit: $0.monthlyLimit) }
-    }
-
-    private var budgetAlerts: [BudgetProgress] {
-        BudgetEngine.alerts(limits: limits, entries: entries, month: month, calendar: calendar)
-    }
-
-    private var recurring: [RecurringExpense] {
-        RecurringDetector.detect(entries: entries, reference: Date(), calendar: calendar)
-    }
-
-    private var visibleDays: [DailyTotal] {
-        let today = calendar.startOfDay(for: Date())
-        return summary.daily.filter { $0.date <= today }
-    }
+    @State private var showQuickAdd = false
+    @State private var showSaved = false
+    @State private var calculationCache = DashboardCalculationCache()
 
     private var isCurrentMonth: Bool {
         calendar.isDate(month, equalTo: Date(), toGranularity: .month)
     }
 
     var body: some View {
+        let entries = transactions.map(\.ledgerEntry)
+        let limits = budgets.map { BudgetLimit(category: $0.category, limit: $0.monthlyLimit) }
+        let results = calculationCache.results(entries: entries, limits: limits, month: month, calendar: calendar)
+        let summary = results.summary
+        let alerts = results.alerts
+        let recurring = results.recurring
+        let days = summary.daily
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     monthSwitcher
-                    if !budgetAlerts.isEmpty {
-                        budgetAlertCard
+                    spendCard(summary)
+                    if !alerts.isEmpty {
+                        budgetAlertCard(alerts)
                     }
-                    spendCard
-                    trendCard
-                    categoriesCard
-                    recurringCard
+                    trendCard(summary, days: days)
+                    categoriesCard(summary)
+                    recurringCard(recurring)
                     recentCard
                 }
                 .padding()
             }
             .background(KharchaColor.canvas)
             .navigationTitle("Dashboard")
+            .sheet(isPresented: $showQuickAdd) {
+                AddTransactionView(quickEntry: true) { showSaved = true }
+                    .environment(router)
+            }
+            .overlay(alignment: .top) {
+                if showSaved {
+                    Label("Transaction saved", systemImage: "checkmark.circle.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 12)
+                        .background(.regularMaterial, in: Capsule())
+                        .padding(.top, 8)
+                        .accessibilityAddTraits(.updatesFrequently)
+                }
+            }
+            .task(id: showSaved) {
+                guard showSaved else { return }
+                try? await Task.sleep(for: .seconds(2))
+                if !Task.isCancelled { showSaved = false }
+            }
         }
     }
 
@@ -66,7 +72,8 @@ struct DashboardView: View {
                 shiftMonth(by: -1)
             } label: {
                 Image(systemName: "chevron.left")
-                    .frame(width: 36, height: 36)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .accessibilityLabel("Previous month")
             Spacer()
@@ -77,7 +84,8 @@ struct DashboardView: View {
                 shiftMonth(by: 1)
             } label: {
                 Image(systemName: "chevron.right")
-                    .frame(width: 36, height: 36)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .disabled(isCurrentMonth)
             .accessibilityLabel("Next month")
@@ -86,7 +94,7 @@ struct DashboardView: View {
         .foregroundStyle(KharchaColor.accent)
     }
 
-    private var budgetAlertCard: some View {
+    private func budgetAlertCard(_ budgetAlerts: [BudgetProgress]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Label("Budget alerts", systemImage: "bell.badge")
@@ -137,43 +145,102 @@ struct DashboardView: View {
         return "\(MoneyFormat.string(item.spent)) of \(MoneyFormat.string(item.limit)) used"
     }
 
-    private var spendCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(isCurrentMonth ? "Spent this month" : "Spent in \(month.formatted(.dateTime.month(.wide)))")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+    private func spendCard(_ summary: MonthSummary) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 9) {
+                Text("₹")
+                    .font(.headline.weight(.bold))
+                    .frame(width: 32, height: 32)
+                    .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 10))
+                    .accessibilityHidden(true)
+                Text("KHARCHA")
+                    .font(.caption.weight(.bold))
+                    .tracking(2)
+            }
+            VStack(alignment: .leading, spacing: 5) {
+                Text(isCurrentMonth ? "Spent this month" : "Spent in \(month.formatted(.dateTime.month(.wide)))")
+                    .font(.subheadline)
+                    .foregroundStyle(.white.opacity(0.8))
             Text(MoneyFormat.string(summary.spend))
-                .font(.system(.largeTitle, design: .rounded).weight(.semibold))
+                .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                .fontWeight(.bold)
+                .minimumScaleFactor(0.55)
+                .lineLimit(1)
+                .monospacedDigit()
                 .accessibilityLabel("Spent \(MoneyFormat.string(summary.spend))")
-            Text(MonthTitle.comparison(for: summary, calendar: calendar))
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            HStack(spacing: 16) {
-                if summary.previousSpend > 0 {
-                    Label("Last month \(MoneyFormat.compact(summary.previousSpend))", systemImage: "clock.arrow.circlepath")
+                Label(MonthTitle.comparison(for: summary, calendar: calendar),
+                      systemImage: summary.changeFraction.map { $0 < 0 ? "arrow.down.right" : "arrow.up.right" } ?? "minus")
+                    .font(.caption.weight(.semibold))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(.white.opacity(0.14), in: Capsule())
+                    .padding(.top, 4)
+            }
+            Rectangle()
+                .fill(.white.opacity(0.2))
+                .frame(height: 1)
+                .accessibilityHidden(true)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 24) {
+                    heroMetric("Previous month", amount: summary.previousSpend, symbol: "clock.arrow.circlepath")
+                    heroMetric("Income", amount: summary.income, symbol: "arrow.down.circle")
                 }
-                if summary.income > 0 {
-                    Label("Income \(MoneyFormat.compact(summary.income))", systemImage: "arrow.down.circle")
+                VStack(alignment: .leading, spacing: 12) {
+                    heroMetric("Previous month", amount: summary.previousSpend, symbol: "clock.arrow.circlepath")
+                    heroMetric("Income", amount: summary.income, symbol: "arrow.down.circle")
                 }
             }
-            .font(.footnote)
-            .foregroundStyle(.secondary)
+            Button {
+                showQuickAdd = true
+            } label: {
+                Label("Add expense", systemImage: "plus.circle.fill")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(.white, in: Capsule())
+                    .foregroundStyle(KharchaColor.heroEnd)
+            }
+            .buttonStyle(.plain)
         }
+        .foregroundStyle(.white)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding()
-        .background(KharchaColor.card, in: RoundedRectangle(cornerRadius: 16))
+        .padding(20)
+        .background {
+            RoundedRectangle(cornerRadius: 24)
+                .fill(KharchaColor.heroGradient)
+                .overlay(alignment: .topTrailing) {
+                    Circle()
+                        .strokeBorder(.white.opacity(0.09), lineWidth: 18)
+                        .frame(width: 180, height: 180)
+                        .offset(x: 65, y: -70)
+                        .accessibilityHidden(true)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 24))
+        }
     }
 
-    private var trendCard: some View {
+    private func heroMetric(_ title: String, amount: Decimal, symbol: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Label(title, systemImage: symbol)
+                .font(.caption)
+                .foregroundStyle(.white.opacity(0.8))
+            Text(MoneyFormat.compact(amount))
+                .font(.subheadline.weight(.semibold).monospacedDigit())
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(title), \(MoneyFormat.string(amount))")
+    }
+
+    private func trendCard(_ summary: MonthSummary, days: [DailyTotal]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Daily spending")
                 .font(.headline)
-            if summary.spend <= 0 {
+            if !days.contains(where: { $0.spend != 0 }) {
                 Text("Debits you add for this month will show up here.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             } else {
-                Chart(visibleDays) { day in
+                Chart(days) { day in
                     BarMark(
                         x: .value("Day", day.date, unit: .day),
                         y: .value("Spend", day.spend.chartValue)
@@ -184,6 +251,7 @@ struct DashboardView: View {
                     .accessibilityValue(MoneyFormat.string(day.spend))
                 }
                 .frame(height: 170)
+                .chartYScale(domain: chartRange(days))
                 .chartYAxis {
                     AxisMarks(position: .leading) { value in
                         AxisGridLine()
@@ -207,7 +275,7 @@ struct DashboardView: View {
         .background(KharchaColor.card, in: RoundedRectangle(cornerRadius: 16))
     }
 
-    private var categoriesCard: some View {
+    private func categoriesCard(_ summary: MonthSummary) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Top categories")
@@ -272,7 +340,7 @@ struct DashboardView: View {
         .accessibilityLabel("\(item.category.rawValue), \(MoneyFormat.string(item.spend))")
     }
 
-    private var recurringCard: some View {
+    private func recurringCard(_ recurring: [RecurringExpense]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("Recurring bills")
@@ -350,10 +418,50 @@ struct DashboardView: View {
         return "\(date): \(MoneyFormat.string(day.spend))"
     }
 
+    private func chartRange(_ days: [DailyTotal]) -> ClosedRange<Double> {
+        let values = days.map { $0.spend.chartValue }
+        let lower = min(0, values.min() ?? 0)
+        let upper = max(1, values.max() ?? 1)
+        return lower...(upper * 1.1)
+    }
+
     private func shiftMonth(by value: Int) {
-        guard let next = calendar.date(byAdding: .month, value: value, to: month) else { return }
+        guard let next = MonthTitle.shifted(month, by: value, calendar: calendar) else { return }
         if value > 0, next > Date(), !calendar.isDate(next, equalTo: Date(), toGranularity: .month) { return }
         month = next
+    }
+}
+
+/// Reuse derived results when SwiftUI redraws without a ledger or budget change.
+private final class DashboardCalculationCache {
+    struct Key: Equatable {
+        var entries: [LedgerEntry]
+        var limits: [BudgetLimit]
+        var month: Date
+        var day: Date
+        var calendar: Calendar
+    }
+
+    struct Results {
+        var summary: MonthSummary
+        var alerts: [BudgetProgress]
+        var recurring: [RecurringExpense]
+    }
+
+    private var cached: (Key, Results)?
+
+    func results(entries: [LedgerEntry], limits: [BudgetLimit], month: Date, calendar: Calendar) -> Results {
+        let now = Date()
+        let key = Key(entries: entries, limits: limits, month: month,
+                      day: calendar.startOfDay(for: now), calendar: calendar)
+        if let cached, cached.0 == key { return cached.1 }
+        let result = Results(
+            summary: Insights.summary(entries: entries, month: month, calendar: calendar),
+            alerts: BudgetEngine.alerts(limits: limits, entries: entries, month: month, calendar: calendar),
+            recurring: RecurringDetector.detect(entries: entries, reference: now, calendar: calendar)
+        )
+        cached = (key, result)
+        return result
     }
 }
 

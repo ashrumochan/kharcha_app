@@ -126,6 +126,7 @@ public struct LedgerEntry: Equatable, Sendable {
     public var direction: TransactionDirection
     public var source: TransactionSource
     public var rawAlertText: String?
+    public var originalSource: TransactionSource?
 
     public init(
         amount: Decimal,
@@ -136,7 +137,8 @@ public struct LedgerEntry: Equatable, Sendable {
         category: SpendCategory,
         direction: TransactionDirection,
         source: TransactionSource = .manual,
-        rawAlertText: String? = nil
+        rawAlertText: String? = nil,
+        originalSource: TransactionSource? = nil
     ) {
         self.amount = amount
         self.occurredAt = occurredAt
@@ -147,6 +149,7 @@ public struct LedgerEntry: Equatable, Sendable {
         self.direction = direction
         self.source = source
         self.rawAlertText = rawAlertText
+        self.originalSource = originalSource
     }
 }
 
@@ -213,6 +216,7 @@ public final class Transaction {
     public var directionRaw: String = TransactionDirection.debit.rawValue
     public var sourceRaw: String = TransactionSource.manual.rawValue
     public var rawAlertText: String?
+    public var originalSourceRaw: String?
     public var createdAt: Date = Date()
 
     public init(
@@ -254,6 +258,7 @@ public final class Transaction {
             rawAlertText: entry.rawAlertText,
             createdAt: createdAt
         )
+        self.originalSourceRaw = entry.originalSource?.rawValue
     }
 
     public var category: SpendCategory {
@@ -281,7 +286,8 @@ public final class Transaction {
             category: category,
             direction: direction,
             source: source,
-            rawAlertText: rawAlertText
+            rawAlertText: rawAlertText,
+            originalSource: originalSourceRaw.flatMap(TransactionSource.init(rawValue:))
         )
     }
 }

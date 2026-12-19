@@ -10,12 +10,10 @@ public enum CategoryEngine {
         direction: TransactionDirection,
         rules: [String: SpendCategory] = [:]
     ) -> SpendCategory {
+        if direction == .credit { return .income }
         let key = MerchantNormalizer.key(for: merchant)
         if !key.isEmpty, let remembered = rules[key] {
             return remembered
-        }
-        if direction == .credit {
-            return .income
         }
 
         let merchantHaystack = normalized(merchant)
@@ -377,11 +375,6 @@ public enum CategoryEngine {
         ("cc payment", .transfers),
         ("money transfer", .transfers),
         ("fund transfer", .transfers),
-        ("transfer to", .transfers),
-        ("sent to", .transfers),
-        ("sent", .transfers),
-        ("neft", .transfers),
-        ("imps", .transfers),
-        ("rtgs", .transfers)
+        ("transfer between own accounts", .transfers)
     ]
 }

@@ -6,19 +6,13 @@ struct RecurringView: View {
     @Query(sort: \Transaction.occurredAt, order: .reverse) private var transactions: [Transaction]
     private let calendar = Calendar.current
 
-    private var recurring: [RecurringExpense] {
-        RecurringDetector.detect(
+    var body: some View {
+        let recurring = RecurringDetector.detect(
             entries: transactions.map(\.ledgerEntry),
             reference: Date(),
             calendar: calendar
         )
-    }
-
-    private var monthlyTotal: Decimal {
-        recurring.reduce(Decimal(0)) { $0 + $1.monthlyEquivalent }
-    }
-
-    var body: some View {
+        let monthlyTotal = recurring.reduce(Decimal(0)) { $0 + $1.monthlyEquivalent }
         List {
             if recurring.isEmpty {
                 Section {

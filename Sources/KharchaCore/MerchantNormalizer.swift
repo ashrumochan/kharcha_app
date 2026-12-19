@@ -5,7 +5,7 @@ public enum MerchantNormalizer {
     public static func key(for merchant: String) -> String {
         var value = stripHandle(merchant).lowercased()
         value = value.replacingOccurrences(of: "[._-]+", with: " ", options: .regularExpression)
-        value = value.replacingOccurrences(of: "[^a-z0-9 ]", with: "", options: .regularExpression)
+        value = value.replacingOccurrences(of: #"[^\p{L}\p{M}\p{N} ]"#, with: "", options: .regularExpression)
         value = value.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
         return value.trimmingCharacters(in: .whitespacesAndNewlines)
     }

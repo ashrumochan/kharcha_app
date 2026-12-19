@@ -1,6 +1,8 @@
 import Foundation
 import KharchaCore
 import SwiftData
+import Observation
+import SwiftUI
 
 enum PreferenceKey {
     static let iCloudSync = "icloudSyncEnabled"
@@ -10,10 +12,13 @@ enum PreferenceKey {
 /// Owns the SwiftData container. iCloud sync is strictly opt-in; the preference
 /// is read at launch and mirrored to CloudKit only if the user enabled it.
 @MainActor
+@Observable
 final class PersistenceController {
     let container: ModelContainer
     let usedCloudKit: Bool
     let startupMessage: String?
+    private(set) var isTemporary = false
+    var saveError: String?
 
     static let shared = PersistenceController()
 
@@ -27,10 +32,15 @@ final class PersistenceController {
                 return
             } catch {
                 // Fall back to the local store rather than failing to launch.
-                let fallback = (try? KharchaStore.makeContainer()) ?? Self.makeEmergencyContainer()
-                container = fallback
+                if let fallback = try? KharchaStore.makeContainer() {
+                    container = fallback
+                    startupMessage = "iCloud sync could not start, so Kharcha opened your on-device data. Check that you are signed in to iCloud and try again."
+                } else {
+                    container = Self.makeEmergencyContainer()
+                    isTemporary = true
+                    startupMessage = "Your saved database could not be opened. Saving is unavailable until storage is restored."
+                }
                 usedCloudKit = false
-                startupMessage = "iCloud sync could not start, so Kharcha opened your on-device data. Check that you are signed in to iCloud and try again."
                 return
             }
         }
@@ -40,8 +50,9 @@ final class PersistenceController {
             startupMessage = nil
         } catch {
             container = Self.makeEmergencyContainer()
+            isTemporary = true
             usedCloudKit = false
-            startupMessage = "The saved database could not be opened. Kharcha started with temporary storage for this session."
+            startupMessage = "Your saved database could not be opened. Saving is unavailable until storage is restored."
         }
     }
 
@@ -53,7 +64,51 @@ final class PersistenceController {
         }
     }
 
-    func prepare() {
-        KharchaStore.prepare(context: container.mainContext, seedSamples: !usedCloudKit)
+    @discardableResult
+    func perform(_ context: ModelContext, changes: () throws -> Void) -> Bool {
+        do {
+            try changes()
+            return save(context)
+        } catch {
+            context.rollback()
+            saveError = "Changes could not be saved. \(error.localizedDescription)"
+            return false
+        }
     }
+
+    @discardableResult
+    func save(_ context: ModelContext) -> Bool {
+        guard !isTemporary else {
+            context.rollback()
+            saveError = "Your saved database could not be opened. Changes cannot be saved until storage is restored."
+            return false
+        }
+        do {
+            try context.save()
+            return true
+        } catch {
+            context.rollback()
+            saveError = "Changes could not be saved. \(error.localizedDescription)"
+            return false
+        }
+    }
+}
+
+private struct StorageErrorAlert: ViewModifier {
+    @State private var storage = PersistenceController.shared
+
+    func body(content: Content) -> some View {
+        content.alert("Could not save", isPresented: Binding(
+            get: { storage.saveError != nil },
+            set: { if !$0 { storage.saveError = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(storage.saveError ?? "")
+        }
+    }
+}
+
+extension View {
+    func storageErrorAlert() -> some View { modifier(StorageErrorAlert()) }
 }

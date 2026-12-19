@@ -82,7 +82,7 @@ public enum SpendMath {
 
     public static func changeFraction(current: Decimal, previous: Decimal) -> Double? {
         guard previous != 0 else { return nil }
-        let value = (current - previous) / previous
+        let value = (current - previous) / abs(previous)
         return NSDecimalNumber(decimal: value).doubleValue
     }
 }
@@ -132,7 +132,10 @@ public enum Insights {
         return totals
             .map { CategoryTotal(category: $0.key, spend: $0.value) }
             .filter { $0.spend != 0 }
-            .sorted { $0.spend > $1.spend }
+            .sorted {
+                if $0.spend == $1.spend { return $0.category.rawValue < $1.category.rawValue }
+                return $0.spend > $1.spend
+            }
     }
 
     /// Total spending for each of the last `months` months, oldest first,
