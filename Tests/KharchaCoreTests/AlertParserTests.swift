@@ -106,4 +106,92 @@ final class AlertParserTests: XCTestCase {
         let draft = custom.parse("UPI payment of ₹250 to Swiggy is successful")
         XCTAssertEqual(draft.category, .groceries)
     }
+
+    func testPhonePeStylePaymentToSupermarket() {
+        let draft = parser.parse("You paid ₹ 450 to More Supermarket using bank account XX1234 on 18-12-26")
+        XCTAssertEqual(draft.amount, 450)
+        XCTAssertEqual(draft.merchant, "More Supermarket")
+        XCTAssertEqual(draft.direction, .debit)
+        XCTAssertEqual(draft.paymentMethod, "A/c XX1234")
+        XCTAssertEqual(draft.category, .groceries)
+        XCTAssertEqual(draft.paymentConfidence, .detected)
+    }
+
+    func testWalletPayment() {
+        let draft = parser.parse("Rs. 300 paid to Zomato from your Paytm Wallet")
+        XCTAssertEqual(draft.amount, 300)
+        XCTAssertEqual(draft.merchant, "Zomato")
+        XCTAssertEqual(draft.paymentMethod, "Paytm Wallet")
+        XCTAssertEqual(draft.category, .foodDining)
+    }
+
+    func testSBIUPITransactionFromAccount() {
+        let text = "UPI txn of INR 250.00 from SBI A/c XX1234 on 18/12/26 to VPA swiggy@okhdfcbank"
+        let draft = parser.parse(text)
+        XCTAssertEqual(draft.amount, 250)
+        XCTAssertEqual(draft.merchant, "Swiggy")
+        XCTAssertEqual(draft.paymentMethod, "UPI · A/c XX1234")
+        XCTAssertEqual(draft.category, .foodDining)
+        XCTAssertEqual(calendar.component(.day, from: draft.occurredAt), 18)
+        XCTAssertEqual(calendar.component(.month, from: draft.occurredAt), 12)
+    }
+
+    func testTwelveHourClockIsConverted() {
+        let draft = parser.parse("UPI payment of ₹250 to Swiggy is successful on 18-12-26 at 2:35 PM")
+        XCTAssertEqual(calendar.component(.hour, from: draft.occurredAt), 14)
+        XCTAssertEqual(calendar.component(.minute, from: draft.occurredAt), 35)
+        XCTAssertEqual(draft.timeConfidence, .detected)
+    }
+
+    func testDebitPrefersTransactionAmountOverCashback() {
+        let text = "Rs. 500 debited to VPA zomato@ybl on 18-12-26. Cashback of Rs. 50 credited separately."
+        let draft = parser.parse(text)
+        XCTAssertEqual(draft.direction, .debit)
+        XCTAssertEqual(draft.amount, 500)
+        XCTAssertEqual(draft.merchant, "Zomato")
+    }
+
+    func testCreditCardPaymentIsDebit() {
+        let text = "Rs. 2,500 paid on HDFC Credit Card XX4421 at Amazon on 18-12-26"
+        let draft = parser.parse(text)
+        XCTAssertEqual(draft.direction, .debit)
+        XCTAssertEqual(draft.amount, 2500)
+        XCTAssertEqual(draft.merchant, "Amazon")
+        XCTAssertEqual(draft.paymentMethod, "Card XX4421")
+        XCTAssertEqual(draft.category, .shopping)
+    }
+
+    func testInfoNarrationExtractsMerchant() {
+        let text = "Rs 250 debited from A/c XX1234 on 18-12-26. Info: UPI/SWIGGY/123456/PAYMENT"
+        let draft = parser.parse(text)
+        XCTAssertEqual(draft.merchant, "Swiggy")
+        XCTAssertEqual(draft.category, .foodDining)
+    }
+
+    func testNamedMonthAndMonthFirstDates() {
+        let named = parser.parse("Rs 500 debited at DMart on 18 December 2026")
+        XCTAssertEqual(calendar.component(.day, from: named.occurredAt), 18)
+        XCTAssertEqual(calendar.component(.month, from: named.occurredAt), 12)
+        XCTAssertEqual(calendar.component(.year, from: named.occurredAt), 2026)
+
+        let monthFirst = parser.parse("Rs 500 debited at DMart on Dec 18, 2026")
+        XCTAssertEqual(calendar.component(.day, from: monthFirst.occurredAt), 18)
+        XCTAssertEqual(calendar.component(.month, from: monthFirst.occurredAt), 12)
+        XCTAssertEqual(calendar.component(.year, from: monthFirst.occurredAt), 2026)
+    }
+
+    func testMissingAmountIsReported() {
+        let draft = parser.parse("Your account has been debited")
+        XCTAssertEqual(draft.amount, 0)
+        XCTAssertEqual(draft.amountConfidence, .missing)
+        XCTAssertEqual(draft.merchantConfidence, .missing)
+    }
+
+    func testNEFTTransferFallsBackToTransfers() {
+        let draft = parser.parse("Rs 5,000 debited from A/c XX1234 on 18-12-26 to NEFT Rahul Sharma")
+        XCTAssertEqual(draft.amount, 5000)
+        XCTAssertEqual(draft.paymentMethod, "NEFT · A/c XX1234")
+        XCTAssertEqual(draft.direction, .debit)
+        XCTAssertEqual(draft.category, .transfers)
+    }
 }

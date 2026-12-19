@@ -4,32 +4,40 @@ struct OnboardingView: View {
     var onFinish: () -> Void
     @State private var page = 0
 
+    private let pageCount = 4
+
     var body: some View {
         VStack(spacing: 0) {
             TabView(selection: $page) {
                 pageView(
                     symbol: "lock.shield",
                     title: "Your alerts stay yours",
-                    message: "iOS does not let Kharcha read SMS, iMessage, or notifications from other apps. Nothing is scanned in the background, and transaction text is not sent to a server."
+                    message: "iOS does not let apps open your SMS, iMessage, email, or other apps’ notifications. Kharcha itself never reads your inbox. You can still get automatic logging by adding a Shortcuts Message automation that passes matching bank alerts to Kharcha — setup is in Settings → Automatic logging."
                 )
                 .tag(0)
                 pageView(
                     symbol: "square.and.pencil",
-                    title: "Three ways to add a debit",
-                    message: "Enter a transaction yourself, paste a bank or UPI alert and confirm the detected fields, or open a kharcha://import link from a Shortcut with the alert text."
+                    title: "Four ways to add a spend",
+                    message: "Type it yourself, paste an alert to auto-fill the fields, share it from the Share Sheet, or connect a Shortcuts Message automation for automatic logging. Shared and pasted alerts open a review screen first; automation entries are saved directly."
                 )
                 .tag(1)
                 pageView(
-                    symbol: "iphone",
-                    title: "Stored on this iPhone",
-                    message: "Spending stays in a local database. iCloud sync, Face ID lock, budgets, and file import are not part of this version."
+                    symbol: "chart.pie",
+                    title: "See where money goes",
+                    message: "Daily totals, monthly comparisons, category reports, search and filters, per-category budgets with alerts, recurring bill detection, and CSV export or import — all computed on device."
                 )
                 .tag(2)
+                pageView(
+                    symbol: "iphone",
+                    title: "Local first, private by default",
+                    message: "Everything is stored on this iPhone. You can optionally turn on Face ID or passcode lock and private iCloud sync in Settings. Demo sample data is added once so you can explore, and can be removed with one tap."
+                )
+                .tag(3)
             }
             .tabViewStyle(.page(indexDisplayMode: .always))
 
-            Button(page == 2 ? "Start tracking" : "Continue") {
-                if page < 2 {
+            Button(page == pageCount - 1 ? "Start tracking" : "Continue") {
+                if page < pageCount - 1 {
                     withAnimation { page += 1 }
                 } else {
                     onFinish()

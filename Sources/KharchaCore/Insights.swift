@@ -24,6 +24,18 @@ public struct CategoryTotal: Equatable, Identifiable, Sendable {
     }
 }
 
+public struct MonthlyTotal: Equatable, Identifiable, Sendable {
+    public var monthStart: Date
+    public var spend: Decimal
+
+    public var id: Date { monthStart }
+
+    public init(monthStart: Date, spend: Decimal) {
+        self.monthStart = monthStart
+        self.spend = spend
+    }
+}
+
 public struct MonthSummary: Equatable, Sendable {
     public var monthStart: Date
     public var spend: Decimal
@@ -121,6 +133,29 @@ public enum Insights {
             .map { CategoryTotal(category: $0.key, spend: $0.value) }
             .filter { $0.spend != 0 }
             .sorted { $0.spend > $1.spend }
+    }
+
+    /// Total spending for each of the last `months` months, oldest first,
+    /// ending with the month containing `endingAt`.
+    public static func monthlyTotals(
+        entries: [LedgerEntry],
+        endingAt: Date,
+        months: Int = 6,
+        calendar: Calendar = .current
+    ) -> [MonthlyTotal] {
+        guard months > 0,
+              let endStart = calendar.dateInterval(of: .month, for: endingAt)?.start else {
+            return []
+        }
+        return (0..<months).reversed().compactMap { offset in
+            guard let month = calendar.date(byAdding: .month, value: -offset, to: endStart) else {
+                return nil
+            }
+            return MonthlyTotal(
+                monthStart: month,
+                spend: totalSpend(entries: entries, month: month, calendar: calendar)
+            )
+        }
     }
 
     public static func entries(

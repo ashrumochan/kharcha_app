@@ -6,8 +6,9 @@ struct AddTransactionView: View {
     @Environment(\.modelContext) private var context
     @Environment(ImportRouter.self) private var router
     @Query private var rules: [MerchantRule]
+    @Query(sort: \Transaction.occurredAt, order: .reverse) private var transactions: [Transaction]
 
-    @State private var mode = EntryMode.manual
+    @State private var mode: EntryMode = .manual
     @State private var amountText = ""
     @State private var occurredAt = Date()
     @State private var merchant = ""
@@ -15,13 +16,20 @@ struct AddTransactionView: View {
     @State private var notes = ""
     @State private var category: SpendCategory = .other
     @State private var direction: TransactionDirection = .debit
-    @State private var categoryLocked = false
+    @State private var categoryEdited = false
     @State private var alertText = ""
     @State private var draft: TransactionDraft?
+    @State private var pendingSource: TransactionSource = .paste
     @State private var savedMessage: String?
+    @State private var pendingManual: LedgerEntry?
+    @State private var showDuplicateWarning = false
+
+    private var ruleMap: [String: SpendCategory] {
+        KharchaStore.ruleMap(rules)
+    }
 
     private var parser: AlertParser {
-        AlertParser(rules: KharchaStore.ruleMap(rules))
+        AlertParser(rules: ruleMap)
     }
 
     var body: some View {
@@ -38,49 +46,61 @@ struct AddTransactionView: View {
                 if mode == .manual {
                     manualFields
                     Section {
-                        Button("Save transaction", action: saveManual)
-                            .disabled(!canSaveManual)
+                        Button {
+                            saveManual()
+                        } label: {
+                            Label("Save transaction", systemImage: "checkmark.circle.fill")
+                        }
+                        .disabled(!canSaveManual)
+                    } footer: {
+                        Text("Saved only on this iPhone. Nothing is uploaded.")
                     }
                 } else {
-                    Section("Alert text") {
-                        TextEditor(text: $alertText)
-                            .frame(minHeight: 160)
-                            .accessibilityLabel("Pasted transaction alert")
-                    }
-                    Section {
-                        Button("Read alert") {
-                            draft = parser.parse(alertText)
-                        }
-                        .disabled(alertText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    } footer: {
-                        Text("Kharcha shows the detected amount, merchant, date, and payment method before anything is saved.")
-                    }
+                    pasteFields
                 }
             }
             .navigationTitle("Add")
-            .navigationDestination(item: $draft) { item in
-                ReviewDraftView(draft: item, source: router.pendingAlert == nil ? .paste : .share) {
-                    alertText = ""
-                    savedMessage = "Saved"
+            .navigationDestination(isPresented: draftPresented) {
+                if let item = draft {
+                    ReviewDraftView(draft: item, source: pendingSource) {
+                        alertText = ""
+                        savedMessage = "Saved to your transactions."
+                    }
                 }
             }
             .alert("Saved", isPresented: savedBinding) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text("The transaction is on this iPhone.")
+                Text(savedMessage ?? "")
+            }
+            .confirmationDialog(
+                "Possible duplicate",
+                isPresented: $showDuplicateWarning,
+                titleVisibility: .visible
+            ) {
+                Button("Save anyway") {
+                    if let entry = pendingManual {
+                        persistManual(entry)
+                    }
+                }
+                Button("Cancel", role: .cancel) {
+                    pendingManual = nil
+                }
+            } message: {
+                Text("A transaction with the same amount and merchant is already recorded. If this is the same alert entered twice, cancel to avoid a duplicate.")
             }
             .onAppear(perform: consumePending)
             .onChange(of: router.pendingAlert) { _, _ in
                 consumePending()
             }
-            .onChange(of: merchant) { _, newValue in
-                guard !categoryLocked else { return }
-                category = CategoryEngine.suggest(
-                    merchant: newValue,
-                    text: notes,
-                    direction: direction,
-                    rules: KharchaStore.ruleMap(rules)
-                )
+            .onChange(of: merchant) { _, _ in
+                suggestCategoryIfNeeded()
+            }
+            .onChange(of: notes) { _, _ in
+                suggestCategoryIfNeeded()
+            }
+            .onChange(of: direction) { _, _ in
+                suggestCategoryIfNeeded()
             }
         }
     }
@@ -100,17 +120,69 @@ struct AddTransactionView: View {
             Section("Details") {
                 TextField("Merchant", text: $merchant)
                 TextField("Account or payment method", text: $paymentMethod)
-                TextField("Notes", text: $notes, axis: .vertical)
-                Picker("Category", selection: $category) {
+                Picker("Category", selection: manualCategoryBinding) {
                     ForEach(SpendCategory.allCases) { item in
                         Label(item.rawValue, systemImage: item.symbolName).tag(item)
                     }
                 }
-                .onChange(of: category) { _, _ in
-                    categoryLocked = true
-                }
+                TextField("Notes", text: $notes, axis: .vertical)
             }
         }
+    }
+
+    private var pasteFields: some View {
+        Group {
+            Section {
+                TextEditor(text: $alertText)
+                    .frame(minHeight: 150)
+                    .accessibilityLabel("Pasted transaction alert")
+                    .overlay(alignment: .topLeading) {
+                        if alertText.isEmpty {
+                            Text("Paste a bank, UPI, card or wallet alert here…")
+                                .foregroundStyle(.tertiary)
+                                .padding(.top, 8)
+                                .padding(.leading, 5)
+                                .allowsHitTesting(false)
+                        }
+                    }
+            } header: {
+                Text("Alert text")
+            } footer: {
+                Text("Kharcha shows the detected amount, merchant, date and payment method so you can review and correct them before saving. Text is parsed on this iPhone.")
+            }
+            Section("Try a sample alert") {
+                ForEach(SampleAlerts.all, id: \.self) { sample in
+                    Button {
+                        alertText = sample
+                    } label: {
+                        Text(sample)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.leading)
+                    }
+                }
+            }
+            Section {
+                Button {
+                    guard !alertText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+                    pendingSource = .paste
+                    draft = parser.parse(alertText)
+                } label: {
+                    Label("Read alert", systemImage: "text.viewfinder")
+                }
+                .disabled(alertText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+    }
+
+    private var manualCategoryBinding: Binding<SpendCategory> {
+        Binding(
+            get: { category },
+            set: { newValue in
+                category = newValue
+                categoryEdited = true
+            }
+        )
     }
 
     private var canSaveManual: Bool {
@@ -125,47 +197,73 @@ struct AddTransactionView: View {
         )
     }
 
+    private var draftPresented: Binding<Bool> {
+        Binding(
+            get: { draft != nil },
+            set: { if !$0 { draft = nil } }
+        )
+    }
+
+    private func suggestCategoryIfNeeded() {
+        guard !categoryEdited else { return }
+        let suggested = CategoryEngine.suggest(
+            merchant: merchant,
+            text: notes,
+            direction: direction,
+            rules: ruleMap
+        )
+        if suggested != category {
+            category = suggested
+        }
+    }
+
     private func saveManual() {
         guard let amount = MoneyFormat.parse(amountText), amount > 0 else { return }
-        let cleanedMerchant = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
-        let suggestion = CategoryEngine.keywordSuggestion(
-            merchant: cleanedMerchant,
-            text: notes,
-            direction: direction
-        )
-        let transaction = Transaction(
+        let entry = LedgerEntry(
             amount: amount,
             occurredAt: occurredAt,
-            merchant: cleanedMerchant,
+            merchant: merchant.trimmingCharacters(in: .whitespacesAndNewlines),
             paymentMethod: paymentMethod.trimmingCharacters(in: .whitespacesAndNewlines),
             notes: notes.trimmingCharacters(in: .whitespacesAndNewlines),
             category: category,
             direction: direction,
             source: .manual
         )
-        context.insert(transaction)
-        if category != suggestion {
-            MerchantMemory.remember(merchant: cleanedMerchant, category: category, in: context)
+        if DuplicateDetector.duplicate(of: entry, in: transactions.map(\.ledgerEntry)) != nil {
+            pendingManual = entry
+            showDuplicateWarning = true
+            return
+        }
+        persistManual(entry)
+    }
+
+    private func persistManual(_ entry: LedgerEntry) {
+        context.insert(Transaction(entry: entry))
+        if categoryEdited {
+            MerchantMemory.remember(merchant: entry.merchant, category: entry.category, in: context)
         } else {
             try? context.save()
         }
+        pendingManual = nil
         amountText = ""
         merchant = ""
         paymentMethod = ""
         notes = ""
         category = .other
+        categoryEdited = false
         direction = .debit
-        categoryLocked = false
         occurredAt = Date()
-        savedMessage = "Saved"
+        savedMessage = "Saved to your transactions."
     }
 
     private func consumePending() {
         guard let text = router.pendingAlert, !text.isEmpty else { return }
         mode = .paste
+        pendingSource = router.pendingSource
         alertText = text
-        draft = parser.parse(text)
+        let parsed = parser.parse(text)
         router.pendingAlert = nil
+        draft = parsed
     }
 }
 
@@ -183,6 +281,11 @@ enum EntryMode: String, CaseIterable, Identifiable {
     }
 }
 
-extension TransactionDraft: Identifiable {
-    public var id: String { rawText + merchant + amount.description }
+enum SampleAlerts {
+    static let all: [String] = [
+        "Rs. 450 debited from A/c XX1234 on 18-12-26 to VPA swiggy@okhdfcbank. UPI Ref 123456789.",
+        "Your HDFC Bank Credit Card XX4421 has been used for Rs. 1,499.00 at AMAZON on 17-Dec-2026. Available limit Rs. 48,501.",
+        "UPI payment of ₹250 to Zomato is successful from your Paytm Wallet on 18/12/2026 at 2:35 PM.",
+        "Refund of Rs. 199 credited to your account XX1234 from AMAZON on 18-12-26."
+    ]
 }

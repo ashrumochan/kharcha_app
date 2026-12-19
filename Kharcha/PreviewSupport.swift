@@ -13,11 +13,20 @@ enum PreviewSupport {
         try? context.save()
         return container
     }()
+
+    static let router = ImportRouter()
 }
 
 #Preview("Dashboard") {
-    DashboardView()
+    NavigationStack { DashboardView() }
         .modelContainer(PreviewSupport.container)
+        .environment(PreviewSupport.router)
+}
+
+#Preview("Transactions") {
+    TransactionListView()
+        .modelContainer(PreviewSupport.container)
+        .environment(PreviewSupport.router)
 }
 
 #Preview("Onboarding") {

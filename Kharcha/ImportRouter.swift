@@ -1,3 +1,4 @@
+import KharchaCore
 import SwiftUI
 
 enum AppTab: Hashable {
@@ -11,5 +12,14 @@ enum AppTab: Hashable {
 @Observable
 final class ImportRouter {
     var pendingAlert: String?
+    var pendingSource: TransactionSource = .paste
     var openAdd = false
+
+    func route(text: String, source: TransactionSource) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        pendingAlert = trimmed
+        pendingSource = source
+        openAdd = true
+    }
 }

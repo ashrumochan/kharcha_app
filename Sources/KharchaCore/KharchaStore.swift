@@ -2,23 +2,49 @@ import Foundation
 import SwiftData
 
 public enum KharchaStore {
-    public static func makeContainer(inMemory: Bool = false) throws -> ModelContainer {
-        let schema = Schema([Transaction.self, MerchantRule.self, AppSettings.self])
-        let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: inMemory)
+    public static func makeContainer(
+        inMemory: Bool = false,
+        cloudKit: Bool = false
+    ) throws -> ModelContainer {
+        let schema = Schema([
+            Transaction.self,
+            MerchantRule.self,
+            CategoryBudget.self,
+            AppSettings.self
+        ])
+        let configuration = ModelConfiguration(
+            schema: schema,
+            isStoredInMemoryOnly: inMemory,
+            cloudKitDatabase: (cloudKit && !inMemory) ? .automatic : .none
+        )
         return try ModelContainer(for: schema, configurations: [configuration])
     }
 
+    /// Prepares settings and, on a brand-new local store, inserts sample data once.
+    /// Sample seeding is remembered so deleting everything never resurrects samples.
     @MainActor
-    public static func prepare(context: ModelContext, now: Date = Date()) {
-        let transactionCount = (try? context.fetchCount(FetchDescriptor<Transaction>())) ?? 0
-        if transactionCount == 0 {
-            for entry in SampleData.entries(reference: now) {
-                context.insert(Transaction(entry: entry, createdAt: now))
-            }
+    public static func prepare(
+        context: ModelContext,
+        now: Date = Date(),
+        seedSamples: Bool = true
+    ) {
+        let settings: AppSettings
+        if let existing = (try? context.fetch(FetchDescriptor<AppSettings>()))?.first {
+            settings = existing
+        } else {
+            let created = AppSettings()
+            context.insert(created)
+            settings = created
         }
-        let settingsCount = (try? context.fetchCount(FetchDescriptor<AppSettings>())) ?? 0
-        if settingsCount == 0 {
-            context.insert(AppSettings())
+
+        if !settings.didSeedSampleData {
+            let transactionCount = (try? context.fetchCount(FetchDescriptor<Transaction>())) ?? 0
+            if seedSamples && transactionCount == 0 {
+                for entry in SampleData.entries(reference: now) {
+                    context.insert(Transaction(entry: entry, createdAt: now))
+                }
+            }
+            settings.didSeedSampleData = true
         }
         try? context.save()
     }

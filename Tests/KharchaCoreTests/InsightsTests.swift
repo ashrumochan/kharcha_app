@@ -46,6 +46,36 @@ final class InsightsTests: XCTestCase {
         XCTAssertEqual(filtered.map(\.amount), [10])
     }
 
+    func testMonthlyTotalsAreOldestFirstAndRespectRefundsAndTransfers() {
+        let entries = [
+            item(20, 2026, 10, 5, .foodDining, .debit),
+            item(30, 2026, 11, 5, .groceries, .debit),
+            item(40, 2026, 12, 5, .transport, .debit),
+            item(10, 2026, 12, 6, .transport, .refund),
+            item(500, 2026, 12, 7, .transfers, .debit),
+            item(1000, 2026, 12, 8, .income, .credit),
+            item(999, 2027, 1, 2, .other, .debit)
+        ]
+        let totals = Insights.monthlyTotals(
+            entries: entries,
+            endingAt: date(2026, 12, 18),
+            months: 3,
+            calendar: calendar
+        )
+        XCTAssertEqual(totals.map(\.spend), [20, 30, 30])
+        XCTAssertEqual(totals.map { calendar.component(.month, from: $0.monthStart) }, [10, 11, 12])
+    }
+
+    func testTopCategoriesOnlyIncludesFiveAndSortedBySpend() {
+        let entries = SpendCategory.budgetable.enumerated().map { index, category in
+            item((index + 1) * 10, 2026, 12, 2, category, .debit)
+        }
+        let summary = Insights.summary(entries: entries, month: date(2026, 12, 18), calendar: calendar)
+        XCTAssertEqual(summary.topCategories.count, 5)
+        XCTAssertEqual(summary.topCategories.first?.spend, 110)
+        XCTAssertEqual(summary.categoryTotals.map(\.spend), summary.categoryTotals.map(\.spend).sorted(by: >))
+    }
+
     private func item(
         _ amount: Int,
         _ year: Int,

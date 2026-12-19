@@ -1,0 +1,593 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		12A65FBC7CE11617BF1978A5 /* LogAlertIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 087EDCD4F6C6B98CE9425B2D /* LogAlertIntent.swift */; };
+		14EAD623016F797C8DB8E1B0 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0FE660AB8A5881E20FD33EA /* SettingsView.swift */; };
+		19C2BFB5D8218EAABF1C6AFF /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE6D9FDC9BF30C1E84666EEC /* RootView.swift */; };
+		22727BAF298C24A6E58DC629 /* KharchaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94479C8C6E01A22A6320CBCD /* KharchaApp.swift */; };
+		23B08048DC2352CD804EFCBB /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0664535F263AE6EF9AAA72FA /* ShareViewController.swift */; };
+		384572AA68057D108761F6D7 /* TransactionListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0803C7A72C96A1240747B27E /* TransactionListView.swift */; };
+		475E67B64DBB73A39CB7B7BE /* SharedImportStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51D35F391213DCE45C385561 /* SharedImportStore.swift */; };
+		4AE837573A29441C158B8F50 /* KharchaCore in Frameworks */ = {isa = PBXBuildFile; productRef = F7F71A5B235BA1156A604FD3 /* KharchaCore */; };
+		5A225C17FFCE8792CE935663 /* BudgetsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBEA31A1A35670E071C60081 /* BudgetsView.swift */; };
+		5C6117922596333D41B1E554 /* AutomationGuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5ED1FAC179CAA3E0D5485CB /* AutomationGuideView.swift */; };
+		759C7A3AAEED5534583A0C47 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 992E443B9E58A83775A48A26 /* Assets.xcassets */; };
+		89F4ECA85C4607A06CC0F9CB /* KharchaShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A5D16173AEC9C5A8F43E2693 /* KharchaShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		8C47F731B7E8EAAEE18D4BC8 /* TransactionDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF29E864A2AFCEFFEB2DD3BE /* TransactionDetailView.swift */; };
+		8FD3B95BD5C2DA5009D810B5 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81378EF818FA6F92F5C2698F /* OnboardingView.swift */; };
+		A10943C28AD1E0E6DAA8B388 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE1A2A5900B7A396C6755236 /* DashboardView.swift */; };
+		B67190A63FDF35150BB4D9CA /* PersistenceController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2315C4D2137C81E5EB0F991C /* PersistenceController.swift */; };
+		BAC2F4BEB1AA23E77E2C3076 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8D73DE38EF34FDCC703A41B /* Theme.swift */; };
+		C0B3FF84007E02B8BB2B188F /* TransactionRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB06E835442F40A5E721C04B /* TransactionRow.swift */; };
+		CDCA48ADD5A6B07A20BC0773 /* ImportRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF54475F65BCDA6A5A74E4DB /* ImportRouter.swift */; };
+		E12C276932BFF09D452D761E /* RecurringView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDAA90B2DAB74A5F93D7C5CC /* RecurringView.swift */; };
+		E80716E7F93E95192D113E7E /* PreviewSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25EC3174DF784A4D0B87768B /* PreviewSupport.swift */; };
+		E92AC0C55298B15B4F2597EF /* AppLockController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FC614893BF7E0ED517C769C /* AppLockController.swift */; };
+		ED3F1959DA6AA5AE2B0C8C00 /* AddTransactionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 997F059A96C8EA7144C5F963 /* AddTransactionView.swift */; };
+		EF878EE82977B8D86F9B3878 /* ReportsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1054182E04AEC634D01FA579 /* ReportsView.swift */; };
+		F31E3B8DC78FD88542B6D294 /* ReviewDraftView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1409337C93D18127ABFB3BBF /* ReviewDraftView.swift */; };
+		F4B40638EB1D272584A0675A /* SharedImportStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51D35F391213DCE45C385561 /* SharedImportStore.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		148C869876BCAF123DF0E9C1 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E33CB455C722C5D9B3F07B27 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 8A7A535930DD6FC0D227D14B;
+			remoteInfo = KharchaShare;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		414C4AA94A9D02585AE382BD /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				89F4ECA85C4607A06CC0F9CB /* KharchaShare.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		0664535F263AE6EF9AAA72FA /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
+		0803C7A72C96A1240747B27E /* TransactionListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionListView.swift; sourceTree = "<group>"; };
+		087EDCD4F6C6B98CE9425B2D /* LogAlertIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogAlertIntent.swift; sourceTree = "<group>"; };
+		0E89B0DF3F786DC17AA5EC7C /* finance_tracker */ = {isa = PBXFileReference; lastKnownFileType = folder; name = finance_tracker; path = .; sourceTree = SOURCE_ROOT; };
+		1054182E04AEC634D01FA579 /* ReportsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportsView.swift; sourceTree = "<group>"; };
+		1409337C93D18127ABFB3BBF /* ReviewDraftView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewDraftView.swift; sourceTree = "<group>"; };
+		1846071A794245C6085FE970 /* KharchaShare.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = KharchaShare.entitlements; sourceTree = "<group>"; };
+		1FC614893BF7E0ED517C769C /* AppLockController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLockController.swift; sourceTree = "<group>"; };
+		2315C4D2137C81E5EB0F991C /* PersistenceController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersistenceController.swift; sourceTree = "<group>"; };
+		25EC3174DF784A4D0B87768B /* PreviewSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewSupport.swift; sourceTree = "<group>"; };
+		51D35F391213DCE45C385561 /* SharedImportStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedImportStore.swift; sourceTree = "<group>"; };
+		81378EF818FA6F92F5C2698F /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		82202E5095E40A6F67FE0B67 /* Kharcha.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Kharcha.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		8AD2FFF0F70838B3242A5578 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		94479C8C6E01A22A6320CBCD /* KharchaApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KharchaApp.swift; sourceTree = "<group>"; };
+		992E443B9E58A83775A48A26 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		997F059A96C8EA7144C5F963 /* AddTransactionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddTransactionView.swift; sourceTree = "<group>"; };
+		A5D16173AEC9C5A8F43E2693 /* KharchaShare.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = KharchaShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		AF54475F65BCDA6A5A74E4DB /* ImportRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportRouter.swift; sourceTree = "<group>"; };
+		B133FF3E8EE5992C10FA5E1B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		BBEA31A1A35670E071C60081 /* BudgetsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetsView.swift; sourceTree = "<group>"; };
+		BDAA90B2DAB74A5F93D7C5CC /* RecurringView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecurringView.swift; sourceTree = "<group>"; };
+		BE1A2A5900B7A396C6755236 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
+		C5ED1FAC179CAA3E0D5485CB /* AutomationGuideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutomationGuideView.swift; sourceTree = "<group>"; };
+		CF29E864A2AFCEFFEB2DD3BE /* TransactionDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionDetailView.swift; sourceTree = "<group>"; };
+		D0FE660AB8A5881E20FD33EA /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		D6CC81E991B031C73A9AD2D5 /* Kharcha.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Kharcha.entitlements; sourceTree = "<group>"; };
+		D8D73DE38EF34FDCC703A41B /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		EE6D9FDC9BF30C1E84666EEC /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		FB06E835442F40A5E721C04B /* TransactionRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionRow.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		58C6F01558CC4DD70AE2ABF9 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4AE837573A29441C158B8F50 /* KharchaCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		1047968AA68E02962BA35230 = {
+			isa = PBXGroup;
+			children = (
+				505DDE3417C51062CAC57B2F /* Kharcha */,
+				1D320AF10A24B7B45C14FD97 /* KharchaShare */,
+				87F451561063F254743274CC /* Packages */,
+				65D28D333D74A35DB6D12DC8 /* Shared */,
+				55B514D39C8736114DD063AC /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		1D320AF10A24B7B45C14FD97 /* KharchaShare */ = {
+			isa = PBXGroup;
+			children = (
+				B133FF3E8EE5992C10FA5E1B /* Info.plist */,
+				1846071A794245C6085FE970 /* KharchaShare.entitlements */,
+				0664535F263AE6EF9AAA72FA /* ShareViewController.swift */,
+			);
+			path = KharchaShare;
+			sourceTree = "<group>";
+		};
+		4EB43DB1004AC5E82E903207 /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				997F059A96C8EA7144C5F963 /* AddTransactionView.swift */,
+				C5ED1FAC179CAA3E0D5485CB /* AutomationGuideView.swift */,
+				BBEA31A1A35670E071C60081 /* BudgetsView.swift */,
+				BE1A2A5900B7A396C6755236 /* DashboardView.swift */,
+				81378EF818FA6F92F5C2698F /* OnboardingView.swift */,
+				BDAA90B2DAB74A5F93D7C5CC /* RecurringView.swift */,
+				1054182E04AEC634D01FA579 /* ReportsView.swift */,
+				1409337C93D18127ABFB3BBF /* ReviewDraftView.swift */,
+				D0FE660AB8A5881E20FD33EA /* SettingsView.swift */,
+				CF29E864A2AFCEFFEB2DD3BE /* TransactionDetailView.swift */,
+				0803C7A72C96A1240747B27E /* TransactionListView.swift */,
+				FB06E835442F40A5E721C04B /* TransactionRow.swift */,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		505DDE3417C51062CAC57B2F /* Kharcha */ = {
+			isa = PBXGroup;
+			children = (
+				1FC614893BF7E0ED517C769C /* AppLockController.swift */,
+				992E443B9E58A83775A48A26 /* Assets.xcassets */,
+				AF54475F65BCDA6A5A74E4DB /* ImportRouter.swift */,
+				8AD2FFF0F70838B3242A5578 /* Info.plist */,
+				D6CC81E991B031C73A9AD2D5 /* Kharcha.entitlements */,
+				94479C8C6E01A22A6320CBCD /* KharchaApp.swift */,
+				087EDCD4F6C6B98CE9425B2D /* LogAlertIntent.swift */,
+				2315C4D2137C81E5EB0F991C /* PersistenceController.swift */,
+				25EC3174DF784A4D0B87768B /* PreviewSupport.swift */,
+				EE6D9FDC9BF30C1E84666EEC /* RootView.swift */,
+				D8D73DE38EF34FDCC703A41B /* Theme.swift */,
+				4EB43DB1004AC5E82E903207 /* Features */,
+			);
+			path = Kharcha;
+			sourceTree = "<group>";
+		};
+		55B514D39C8736114DD063AC /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				82202E5095E40A6F67FE0B67 /* Kharcha.app */,
+				A5D16173AEC9C5A8F43E2693 /* KharchaShare.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		65D28D333D74A35DB6D12DC8 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				51D35F391213DCE45C385561 /* SharedImportStore.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		87F451561063F254743274CC /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				0E89B0DF3F786DC17AA5EC7C /* finance_tracker */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		13545DD5F322F3D3A9F8ADD2 /* Kharcha */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E559125D8869CECA9B8027ED /* Build configuration list for PBXNativeTarget "Kharcha" */;
+			buildPhases = (
+				7C41E102D2216236C41FA6E6 /* Sources */,
+				267C3F21C7A6B21D841AD626 /* Resources */,
+				58C6F01558CC4DD70AE2ABF9 /* Frameworks */,
+				414C4AA94A9D02585AE382BD /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B78998AED20368E6E9140EA6 /* PBXTargetDependency */,
+			);
+			name = Kharcha;
+			packageProductDependencies = (
+				F7F71A5B235BA1156A604FD3 /* KharchaCore */,
+			);
+			productName = Kharcha;
+			productReference = 82202E5095E40A6F67FE0B67 /* Kharcha.app */;
+			productType = "com.apple.product-type.application";
+		};
+		8A7A535930DD6FC0D227D14B /* KharchaShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5D7076B04B045CB7D9648870 /* Build configuration list for PBXNativeTarget "KharchaShare" */;
+			buildPhases = (
+				18ABC391A110B32EF471F125 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = KharchaShare;
+			packageProductDependencies = (
+			);
+			productName = KharchaShare;
+			productReference = A5D16173AEC9C5A8F43E2693 /* KharchaShare.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		E33CB455C722C5D9B3F07B27 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					13545DD5F322F3D3A9F8ADD2 = {
+						ProvisioningStyle = Automatic;
+					};
+					8A7A535930DD6FC0D227D14B = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 9F66A4359EC074B15CF69312 /* Build configuration list for PBXProject "Kharcha" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 1047968AA68E02962BA35230;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				3C59D46F6BA2E7A8E0206E74 /* XCLocalSwiftPackageReference "." */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 55B514D39C8736114DD063AC /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				13545DD5F322F3D3A9F8ADD2 /* Kharcha */,
+				8A7A535930DD6FC0D227D14B /* KharchaShare */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		267C3F21C7A6B21D841AD626 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				759C7A3AAEED5534583A0C47 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		18ABC391A110B32EF471F125 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				23B08048DC2352CD804EFCBB /* ShareViewController.swift in Sources */,
+				F4B40638EB1D272584A0675A /* SharedImportStore.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7C41E102D2216236C41FA6E6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				ED3F1959DA6AA5AE2B0C8C00 /* AddTransactionView.swift in Sources */,
+				E92AC0C55298B15B4F2597EF /* AppLockController.swift in Sources */,
+				5C6117922596333D41B1E554 /* AutomationGuideView.swift in Sources */,
+				5A225C17FFCE8792CE935663 /* BudgetsView.swift in Sources */,
+				A10943C28AD1E0E6DAA8B388 /* DashboardView.swift in Sources */,
+				CDCA48ADD5A6B07A20BC0773 /* ImportRouter.swift in Sources */,
+				22727BAF298C24A6E58DC629 /* KharchaApp.swift in Sources */,
+				12A65FBC7CE11617BF1978A5 /* LogAlertIntent.swift in Sources */,
+				8FD3B95BD5C2DA5009D810B5 /* OnboardingView.swift in Sources */,
+				B67190A63FDF35150BB4D9CA /* PersistenceController.swift in Sources */,
+				E80716E7F93E95192D113E7E /* PreviewSupport.swift in Sources */,
+				E12C276932BFF09D452D761E /* RecurringView.swift in Sources */,
+				EF878EE82977B8D86F9B3878 /* ReportsView.swift in Sources */,
+				F31E3B8DC78FD88542B6D294 /* ReviewDraftView.swift in Sources */,
+				19C2BFB5D8218EAABF1C6AFF /* RootView.swift in Sources */,
+				14EAD623016F797C8DB8E1B0 /* SettingsView.swift in Sources */,
+				475E67B64DBB73A39CB7B7BE /* SharedImportStore.swift in Sources */,
+				BAC2F4BEB1AA23E77E2C3076 /* Theme.swift in Sources */,
+				8C47F731B7E8EAAEE18D4BC8 /* TransactionDetailView.swift in Sources */,
+				384572AA68057D108761F6D7 /* TransactionListView.swift in Sources */,
+				C0B3FF84007E02B8BB2B188F /* TransactionRow.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B78998AED20368E6E9140EA6 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 8A7A535930DD6FC0D227D14B /* KharchaShare */;
+			targetProxy = 148C869876BCAF123DF0E9C1 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		3233D7A55F907897FCBB6174 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		5CBE9667D3E4113511ABBB5F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = KharchaShare/KharchaShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = KharchaShare/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kharcha.app.share;
+				PRODUCT_NAME = KharchaShare;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		5E05ECC7B341E3C735EE7E5A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = KharchaShare/KharchaShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = KharchaShare/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kharcha.app.share;
+				PRODUCT_NAME = KharchaShare;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		5EC4F2473FDCB38F1FB547F1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Kharcha/Kharcha.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = Kharcha/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kharcha.app;
+				PRODUCT_NAME = Kharcha;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		6B28D5C85C9B1768C901D19D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Kharcha/Kharcha.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = Kharcha/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kharcha.app;
+				PRODUCT_NAME = Kharcha;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		6E18BD435373AF82FBD4860F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		5D7076B04B045CB7D9648870 /* Build configuration list for PBXNativeTarget "KharchaShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5E05ECC7B341E3C735EE7E5A /* Debug */,
+				5CBE9667D3E4113511ABBB5F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		9F66A4359EC074B15CF69312 /* Build configuration list for PBXProject "Kharcha" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6E18BD435373AF82FBD4860F /* Debug */,
+				3233D7A55F907897FCBB6174 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E559125D8869CECA9B8027ED /* Build configuration list for PBXNativeTarget "Kharcha" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5EC4F2473FDCB38F1FB547F1 /* Debug */,
+				6B28D5C85C9B1768C901D19D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		3C59D46F6BA2E7A8E0206E74 /* XCLocalSwiftPackageReference "." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = .;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		F7F71A5B235BA1156A604FD3 /* KharchaCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = KharchaCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = E33CB455C722C5D9B3F07B27 /* Project object */;
+}

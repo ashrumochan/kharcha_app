@@ -6,10 +6,13 @@ struct ReviewDraftView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Query private var rules: [MerchantRule]
+    @Query(sort: \Transaction.occurredAt, order: .reverse) private var transactions: [Transaction]
 
     @State private var draft: TransactionDraft
     @State private var amountText: String
-    @State private var categoryLocked = false
+    @State private var categoryEdited = false
+    @State private var pendingDuplicate: LedgerEntry?
+    @State private var showDuplicateWarning = false
     let source: TransactionSource
     var onSaved: () -> Void
 
@@ -23,53 +26,45 @@ struct ReviewDraftView: View {
     var body: some View {
         Form {
             Section {
-                Text("Check these fields before saving. Detected values came from the alert. Assumed values were filled in because the alert left them out.")
+                Text("Check these fields before saving. Detected values came from the alert; assumed values were filled in because the alert left them out.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
             Section("Amount") {
                 TextField("Amount", text: $amountText)
                     .keyboardType(.decimalPad)
-                confidence(draft.amountConfidence)
+                confidenceRow("Amount", draft.amountConfidence)
                 Picker("Type", selection: $draft.direction) {
                     ForEach(TransactionDirection.allCases) { item in
                         Text(item.title).tag(item)
                     }
                 }
-                confidence(draft.directionConfidence)
+                confidenceRow("Type", draft.directionConfidence)
             }
             Section("When") {
                 DatePicker("Date and time", selection: $draft.occurredAt)
-                confidence(draft.dateConfidence)
+                confidenceRow("Date", draft.dateConfidence)
+                confidenceRow("Time", draft.timeConfidence)
                 if draft.timeConfidence == .assumed {
-                    Text("Time was not in the alert, so it is set to noon or to now.")
+                    Text("No time was found in the alert, so the current time or noon was used.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
             }
             Section("Details") {
                 TextField("Merchant", text: $draft.merchant)
-                    .onChange(of: draft.merchant) { _, newValue in
-                        guard !categoryLocked else { return }
-                        draft.category = CategoryEngine.suggest(
-                            merchant: newValue,
-                            text: draft.rawText,
-                            direction: draft.direction,
-                            rules: KharchaStore.ruleMap(rules)
-                        )
+                    .onChange(of: draft.merchant) { _, _ in
+                        refreshCategory()
                     }
-                confidence(draft.merchantConfidence)
+                confidenceRow("Merchant", draft.merchantConfidence)
                 TextField("Account or payment method", text: $draft.paymentMethod)
-                confidence(draft.paymentConfidence)
-                TextField("Notes", text: $draft.notes, axis: .vertical)
-                Picker("Category", selection: $draft.category) {
+                confidenceRow("Payment", draft.paymentConfidence)
+                Picker("Category", selection: categoryBinding) {
                     ForEach(SpendCategory.allCases) { item in
                         Label(item.rawValue, systemImage: item.symbolName).tag(item)
                     }
                 }
-                .onChange(of: draft.category) { _, _ in
-                    categoryLocked = true
-                }
+                TextField("Notes", text: $draft.notes, axis: .vertical)
             }
             if !draft.rawText.isEmpty {
                 Section("Original alert") {
@@ -79,12 +74,43 @@ struct ReviewDraftView: View {
                 }
             }
             Section {
-                Button("Save transaction", action: save)
-                    .disabled(!canSave)
+                Button {
+                    save()
+                } label: {
+                    Label("Save transaction", systemImage: "checkmark.circle.fill")
+                }
+                .disabled(!canSave)
+            } footer: {
+                Text("Source: \(source.title). Saved only on this iPhone.")
             }
         }
         .navigationTitle("Review")
         .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: draft.direction) { _, _ in
+            refreshCategory()
+        }
+        .alert("Possible duplicate", isPresented: $showDuplicateWarning) {
+            Button("Save anyway") {
+                if let entry = pendingDuplicate {
+                    commit(entry)
+                }
+            }
+            Button("Cancel", role: .cancel) {
+                pendingDuplicate = nil
+            }
+        } message: {
+            Text("A transaction with the same amount and merchant is already recorded. If this is the same message or email alert, cancel to avoid entering it twice.")
+        }
+    }
+
+    private var categoryBinding: Binding<SpendCategory> {
+        Binding(
+            get: { draft.category },
+            set: { newValue in
+                draft.category = newValue
+                categoryEdited = true
+            }
+        )
     }
 
     private var canSave: Bool {
@@ -92,24 +118,58 @@ struct ReviewDraftView: View {
         return !draft.merchant.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    private func confidence(_ value: DetectionConfidence) -> some View {
-        Text(value.title)
-            .font(.caption)
-            .foregroundStyle(.secondary)
+    private func refreshCategory() {
+        guard !categoryEdited else { return }
+        let suggested = CategoryEngine.suggest(
+            merchant: draft.merchant,
+            text: draft.rawText,
+            direction: draft.direction,
+            rules: KharchaStore.ruleMap(rules)
+        )
+        if suggested != draft.category {
+            draft.category = suggested
+        }
+    }
+
+    private func confidenceRow(_ label: String, _ value: DetectionConfidence) -> some View {
+        HStack {
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Spacer()
+            Label(value.title, systemImage: symbol(for: value))
+                .font(.caption.weight(.medium))
+                .foregroundStyle(color(for: value))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(color(for: value).opacity(0.12), in: Capsule())
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(label): \(value.title)")
+    }
+
+    private func symbol(for value: DetectionConfidence) -> String {
+        switch value {
+        case .detected: "checkmark.circle.fill"
+        case .assumed: "questionmark.circle.fill"
+        case .missing: "exclamationmark.circle.fill"
+        }
+    }
+
+    private func color(for value: DetectionConfidence) -> Color {
+        switch value {
+        case .detected: .green
+        case .assumed: .orange
+        case .missing: .red
+        }
     }
 
     private func save() {
         guard let amount = MoneyFormat.parse(amountText), amount > 0 else { return }
-        let merchant = draft.merchant.trimmingCharacters(in: .whitespacesAndNewlines)
-        let suggestion = CategoryEngine.keywordSuggestion(
-            merchant: merchant,
-            text: draft.rawText,
-            direction: draft.direction
-        )
-        let transaction = Transaction(
+        let entry = LedgerEntry(
             amount: amount,
             occurredAt: draft.occurredAt,
-            merchant: merchant,
+            merchant: draft.merchant.trimmingCharacters(in: .whitespacesAndNewlines),
             paymentMethod: draft.paymentMethod.trimmingCharacters(in: .whitespacesAndNewlines),
             notes: draft.notes.trimmingCharacters(in: .whitespacesAndNewlines),
             category: draft.category,
@@ -117,12 +177,22 @@ struct ReviewDraftView: View {
             source: source,
             rawAlertText: draft.rawText
         )
-        context.insert(transaction)
-        if draft.category != suggestion {
-            MerchantMemory.remember(merchant: merchant, category: draft.category, in: context)
+        if DuplicateDetector.duplicate(of: entry, in: transactions.map(\.ledgerEntry)) != nil {
+            pendingDuplicate = entry
+            showDuplicateWarning = true
+            return
+        }
+        commit(entry)
+    }
+
+    private func commit(_ entry: LedgerEntry) {
+        context.insert(Transaction(entry: entry))
+        if categoryEdited {
+            MerchantMemory.remember(merchant: entry.merchant, category: entry.category, in: context)
         } else {
             try? context.save()
         }
+        pendingDuplicate = nil
         onSaved()
         dismiss()
     }

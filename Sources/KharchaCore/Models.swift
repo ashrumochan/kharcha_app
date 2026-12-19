@@ -21,6 +21,8 @@ public enum TransactionSource: String, Codable, CaseIterable, Identifiable, Send
     case manual
     case paste
     case share
+    case automation
+    case csv
     case sample
 
     public var id: String { rawValue }
@@ -29,7 +31,9 @@ public enum TransactionSource: String, Codable, CaseIterable, Identifiable, Send
         switch self {
         case .manual: "Manual"
         case .paste: "Pasted alert"
-        case .share: "Shared link"
+        case .share: "Share Sheet"
+        case .automation: "Shortcut automation"
+        case .csv: "CSV import"
         case .sample: "Sample"
         }
     }
@@ -59,6 +63,24 @@ public enum SpendCategory: String, Codable, CaseIterable, Identifiable, Sendable
         default:
             true
         }
+    }
+
+    /// Categories that can carry a monthly budget limit.
+    public var supportsBudget: Bool { countsAsSpend }
+
+    /// Recurring detection is limited to bills, subscriptions and uncategorised
+    /// debits so everyday food or shopping orders are not flagged as bills.
+    public var supportsRecurringDetection: Bool {
+        switch self {
+        case .subscriptions, .bills, .other:
+            true
+        default:
+            false
+        }
+    }
+
+    public static var budgetable: [SpendCategory] {
+        allCases.filter { $0.supportsBudget }
     }
 
     public var symbolName: String {
@@ -177,19 +199,21 @@ public struct TransactionDraft: Equatable, Sendable {
     }
 }
 
+/// Every stored property has a default value so the model can also be mirrored
+/// to CloudKit when the user opts in to iCloud sync.
 @Model
 public final class Transaction {
-    public var id: UUID
-    public var amount: Decimal
-    public var occurredAt: Date
-    public var merchant: String
-    public var paymentMethod: String
-    public var notes: String
-    public var categoryRaw: String
-    public var directionRaw: String
-    public var sourceRaw: String
+    public var id: UUID = UUID()
+    public var amount: Decimal = 0
+    public var occurredAt: Date = Date()
+    public var merchant: String = ""
+    public var paymentMethod: String = ""
+    public var notes: String = ""
+    public var categoryRaw: String = SpendCategory.other.rawValue
+    public var directionRaw: String = TransactionDirection.debit.rawValue
+    public var sourceRaw: String = TransactionSource.manual.rawValue
     public var rawAlertText: String?
-    public var createdAt: Date
+    public var createdAt: Date = Date()
 
     public init(
         id: UUID = UUID(),
@@ -264,9 +288,9 @@ public final class Transaction {
 
 @Model
 public final class MerchantRule {
-    public var merchantKey: String
-    public var categoryRaw: String
-    public var updatedAt: Date
+    public var merchantKey: String = ""
+    public var categoryRaw: String = SpendCategory.other.rawValue
+    public var updatedAt: Date = Date()
 
     public init(merchantKey: String, category: SpendCategory, updatedAt: Date = Date()) {
         self.merchantKey = merchantKey
@@ -281,12 +305,46 @@ public final class MerchantRule {
 }
 
 @Model
-public final class AppSettings {
-    public var hasCompletedOnboarding: Bool
-    public var currencyCode: String
+public final class CategoryBudget {
+    public var id: UUID = UUID()
+    public var categoryRaw: String = SpendCategory.other.rawValue
+    public var monthlyLimit: Decimal = 0
+    public var createdAt: Date = Date()
+    public var updatedAt: Date = Date()
 
-    public init(hasCompletedOnboarding: Bool = false, currencyCode: String = "INR") {
+    public init(
+        id: UUID = UUID(),
+        category: SpendCategory,
+        monthlyLimit: Decimal,
+        createdAt: Date = Date(),
+        updatedAt: Date = Date()
+    ) {
+        self.id = id
+        self.categoryRaw = category.rawValue
+        self.monthlyLimit = monthlyLimit
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+
+    public var category: SpendCategory {
+        get { SpendCategory(rawValue: categoryRaw) ?? .other }
+        set { categoryRaw = newValue.rawValue }
+    }
+}
+
+@Model
+public final class AppSettings {
+    public var hasCompletedOnboarding: Bool = false
+    public var currencyCode: String = "INR"
+    public var didSeedSampleData: Bool = false
+
+    public init(
+        hasCompletedOnboarding: Bool = false,
+        currencyCode: String = "INR",
+        didSeedSampleData: Bool = false
+    ) {
         self.hasCompletedOnboarding = hasCompletedOnboarding
         self.currencyCode = currencyCode
+        self.didSeedSampleData = didSeedSampleData
     }
 }

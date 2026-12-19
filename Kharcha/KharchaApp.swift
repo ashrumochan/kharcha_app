@@ -4,20 +4,12 @@ import SwiftUI
 
 @main
 struct KharchaApp: App {
-    private let container: ModelContainer
-
-    init() {
-        do {
-            container = try KharchaStore.makeContainer()
-        } catch {
-            fatalError("Kharcha could not open its local store: \(error)")
-        }
-    }
+    private let persistence = PersistenceController.shared
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            RootView(startupMessage: persistence.startupMessage)
         }
-        .modelContainer(container)
+        .modelContainer(persistence.container)
     }
 }

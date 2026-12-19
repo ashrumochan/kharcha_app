@@ -56,6 +56,54 @@ final class CategoryEngineTests: XCTestCase {
         XCTAssertEqual(MerchantNormalizer.displayName(from: "landlord@ybl"), "Landlord")
     }
 
+    func testExpandedIndianMerchantBuckets() {
+        XCTAssertEqual(suggest("More Supermarket", "paid"), .groceries)
+        XCTAssertEqual(suggest("Reliance Fresh", "groceries"), .groceries)
+        XCTAssertEqual(suggest("IndiGo", "flight"), .travel)
+        XCTAssertEqual(suggest("LIC", "premium"), .bills)
+        XCTAssertEqual(suggest("Apollo Pharmacy", "medicines"), .health)
+        XCTAssertEqual(suggest("JioCinema", "subscription"), .subscriptions)
+        XCTAssertEqual(suggest("House rent", "monthly"), .bills)
+        XCTAssertEqual(suggest("Lenskart", "glasses"), .health)
+        XCTAssertEqual(suggest("PhysicsWallah", "course"), .education)
+        XCTAssertEqual(suggest("Reliance Digital", "electronics"), .shopping)
+    }
+
+    func testKnownMerchantBeatsBoilerplateAlertWords() {
+        XCTAssertEqual(suggest("Zomato", "Sent Rs. 500 to Zomato using UPI"), .foodDining)
+        XCTAssertEqual(suggest("Rahul", "Sent Rs. 500 to Rahul using UPI"), .transfers)
+        XCTAssertEqual(suggest("Landlord", "Rent paid via NEFT"), .bills)
+    }
+
+    func testFullAlertWithUpiDoesNotTurnFoodIntoTransfer() {
+        let category = CategoryEngine.suggest(
+            merchant: "Swiggy",
+            text: "UPI payment of ₹250 to Swiggy is successful",
+            direction: .debit
+        )
+        XCTAssertEqual(category, .foodDining)
+    }
+
+    func testDisplayNamePreservesBrandCasing() {
+        XCTAssertEqual(MerchantNormalizer.displayName(from: "SWIGGY"), "Swiggy")
+        XCTAssertEqual(MerchantNormalizer.displayName(from: "bescom"), "BESCOM")
+        XCTAssertEqual(MerchantNormalizer.displayName(from: "bigbasket"), "BigBasket")
+        XCTAssertEqual(MerchantNormalizer.displayName(from: "make my trip"), "MakeMyTrip")
+        XCTAssertEqual(MerchantNormalizer.displayName(from: "d-mart"), "DMart")
+    }
+
+    func testRememberedRuleMatchesHandleAndPlainName() {
+        let rules = ["swiggy": SpendCategory.subscriptions]
+        XCTAssertEqual(
+            CategoryEngine.suggest(merchant: "Swiggy", text: "dinner", direction: .debit, rules: rules),
+            .subscriptions
+        )
+        XCTAssertEqual(
+            MerchantNormalizer.key(for: "swiggy@okhdfcbank"),
+            MerchantNormalizer.key(for: "SWIGGY")
+        )
+    }
+
     private func suggest(_ merchant: String, _ text: String) -> SpendCategory {
         CategoryEngine.suggest(merchant: merchant, text: text, direction: .debit)
     }
