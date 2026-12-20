@@ -63,7 +63,7 @@ struct ReviewDraftView: View {
                 TextField("Account or payment method", text: $draft.paymentMethod)
                 confidenceRow("Payment", draft.paymentConfidence, edited: draft.paymentMethod != original.paymentMethod)
                 Picker("Category", selection: categoryBinding) {
-                    ForEach(SpendCategory.allCases) { item in
+                    ForEach(draft.direction.categories) { item in
                         Label(item.rawValue, systemImage: item.symbolName).tag(item)
                     }
                 }
@@ -91,6 +91,7 @@ struct ReviewDraftView: View {
         .storageErrorAlert()
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: draft.direction) { _, _ in
+            draft.category = draft.direction.normalizedCategory(draft.category)
             refreshCategory()
         }
         .alert("Possible duplicate", isPresented: $showDuplicateWarning) {
@@ -124,12 +125,12 @@ struct ReviewDraftView: View {
 
     private func refreshCategory() {
         guard !categoryEdited else { return }
-        let suggested = CategoryEngine.suggest(
+        let suggested = draft.direction.normalizedCategory(CategoryEngine.suggest(
             merchant: draft.merchant,
             text: draft.rawText,
             direction: draft.direction,
             rules: KharchaStore.ruleMap(rules)
-        )
+        ))
         if suggested != draft.category {
             draft.category = suggested
         }

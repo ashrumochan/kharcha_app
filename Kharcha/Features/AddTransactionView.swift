@@ -143,6 +143,7 @@ struct AddTransactionView: View {
                 suggestCategoryIfNeeded()
             }
             .onChange(of: direction) { _, _ in
+                category = direction.normalizedCategory(category)
                 suggestCategoryIfNeeded()
             }
         }
@@ -190,7 +191,7 @@ struct AddTransactionView: View {
             }
             Section("Details") {
                 Picker("Category", selection: manualCategoryBinding) {
-                    ForEach(SpendCategory.allCases) { item in
+                    ForEach(direction.categories) { item in
                         Label(item.rawValue, systemImage: item.symbolName).tag(item)
                     }
                 }
@@ -291,12 +292,12 @@ struct AddTransactionView: View {
 
     private func suggestCategoryIfNeeded() {
         guard !categoryEdited else { return }
-        let suggested = CategoryEngine.suggest(
+        let suggested = direction.normalizedCategory(CategoryEngine.suggest(
             merchant: merchant,
             text: notes,
             direction: direction,
             rules: ruleMap
-        )
+        ))
         if suggested != category {
             category = suggested
         }

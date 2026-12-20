@@ -13,7 +13,7 @@ public enum CategoryEngine {
         if direction == .credit { return .income }
         let key = MerchantNormalizer.key(for: merchant)
         if !key.isEmpty, let remembered = rules[key] {
-            return remembered
+            return direction.normalizedCategory(remembered)
         }
 
         let merchantHaystack = normalized(merchant)
@@ -28,7 +28,7 @@ public enum CategoryEngine {
                 best = (category, score)
             }
         }
-        return best?.category ?? .other
+        return direction.normalizedCategory(best?.category ?? .other)
     }
 
     public static func keywordSuggestion(

@@ -15,6 +15,17 @@ public enum TransactionDirection: String, Codable, CaseIterable, Identifiable, S
         case .refund: "Refund"
         }
     }
+
+    public var categories: [SpendCategory] {
+        switch self {
+        case .credit: [.income, .transfers]
+        case .debit, .refund: SpendCategory.allCases.filter { $0 != .income }
+        }
+    }
+
+    public func normalizedCategory(_ category: SpendCategory) -> SpendCategory {
+        categories.contains(category) ? category : (self == .credit ? .income : .other)
+    }
 }
 
 public enum TransactionSource: String, Codable, CaseIterable, Identifiable, Sendable {
@@ -145,7 +156,7 @@ public struct LedgerEntry: Equatable, Sendable {
         self.merchant = merchant
         self.paymentMethod = paymentMethod
         self.notes = notes
-        self.category = category
+        self.category = direction.normalizedCategory(category)
         self.direction = direction
         self.source = source
         self.rawAlertText = rawAlertText
@@ -262,8 +273,8 @@ public final class Transaction {
     }
 
     public var category: SpendCategory {
-        get { SpendCategory(rawValue: categoryRaw) ?? .other }
-        set { categoryRaw = newValue.rawValue }
+        get { direction.normalizedCategory(SpendCategory(rawValue: categoryRaw) ?? .other) }
+        set { categoryRaw = direction.normalizedCategory(newValue).rawValue }
     }
 
     public var direction: TransactionDirection {
@@ -283,7 +294,7 @@ public final class Transaction {
             merchant: merchant,
             paymentMethod: paymentMethod,
             notes: notes,
-            category: category,
+            category: direction.normalizedCategory(category),
             direction: direction,
             source: source,
             rawAlertText: rawAlertText,

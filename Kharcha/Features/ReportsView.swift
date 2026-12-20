@@ -8,10 +8,6 @@ struct ReportsView: View {
     @State private var month = Date()
     private let calendar = Calendar.current
 
-    private var isCurrentMonth: Bool {
-        calendar.isDate(month, equalTo: Date(), toGranularity: .month)
-    }
-
     var body: some View {
         let entries = transactions.map(\.ledgerEntry)
         let summary = Insights.summary(entries: entries, month: month, calendar: calendar)
@@ -162,7 +158,7 @@ struct ReportsView: View {
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
-            .disabled(isCurrentMonth)
+            .disabled(!MonthTitle.canAdvance(from: month, through: transactions.first?.occurredAt, calendar: calendar))
             .accessibilityLabel("Next month")
         }
         .buttonStyle(.plain)
@@ -171,7 +167,7 @@ struct ReportsView: View {
 
     private func shiftMonth(by value: Int) {
         guard let next = MonthTitle.shifted(month, by: value, calendar: calendar) else { return }
-        if value > 0, next > Date(), !calendar.isDate(next, equalTo: Date(), toGranularity: .month) { return }
+        if value > 0, !MonthTitle.canAdvance(from: month, through: transactions.first?.occurredAt, calendar: calendar) { return }
         month = next
     }
 }

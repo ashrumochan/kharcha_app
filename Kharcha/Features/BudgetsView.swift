@@ -12,6 +12,7 @@ struct BudgetsView: View {
 
     let month: Date
     @State private var editorTarget: BudgetEditorTarget?
+    @State private var pendingDelete: CategoryBudget?
     private let calendar = Calendar.current
 
     private var entries: [LedgerEntry] {
@@ -66,8 +67,7 @@ struct BudgetsView: View {
                             .swipeActions(edge: .trailing) {
                                 if let budget = budgets.first(where: { $0.category == item.category }) {
                                     Button(role: .destructive) {
-                                        context.delete(budget)
-                                        PersistenceController.shared.save(context)
+                                        pendingDelete = budget
                                     } label: {
                                         Label("Delete", systemImage: "trash")
                                     }
@@ -96,6 +96,21 @@ struct BudgetsView: View {
         }
         .sheet(item: $editorTarget) { target in
             BudgetEditorView(target: target, existing: budgets)
+        }
+        .confirmationDialog(
+            "Delete budget?",
+            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+            titleVisibility: .visible,
+            presenting: pendingDelete
+        ) { budget in
+            Button("Delete \(budget.category.rawValue) budget", role: .destructive) {
+                context.delete(budget)
+                PersistenceController.shared.save(context)
+                pendingDelete = nil
+            }
+            Button("Cancel", role: .cancel) { pendingDelete = nil }
+        } message: { _ in
+            Text("This removes the monthly limit for this category. Transactions will be kept.")
         }
     }
 

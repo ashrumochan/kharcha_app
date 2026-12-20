@@ -37,7 +37,7 @@ struct TransactionDetailView: View {
                 TextField("Merchant", text: $draft.merchant, axis: .vertical)
                 TextField("Account or payment method", text: $draft.paymentMethod)
                 Picker("Category", selection: $draft.category) {
-                    ForEach(SpendCategory.allCases) { category in
+                    ForEach(draft.direction.categories) { category in
                         Label(category.rawValue, systemImage: category.symbolName).tag(category)
                     }
                 }
@@ -54,6 +54,9 @@ struct TransactionDetailView: View {
             }
         }
         .navigationTitle(transaction.merchant.isEmpty ? "Transaction" : transaction.merchant)
+        .onChange(of: draft.direction) { _, _ in
+            draft.category = draft.direction.normalizedCategory(draft.category)
+        }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {

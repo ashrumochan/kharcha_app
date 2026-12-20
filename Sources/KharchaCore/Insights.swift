@@ -184,7 +184,8 @@ public enum Insights {
 
     private static func totalIncome(entries: [LedgerEntry], month: Date, calendar: Calendar) -> Decimal {
         entries.reduce(0) { partial, entry in
-            guard entry.direction == .credit, isInMonth(entry.occurredAt, month, calendar: calendar) else {
+            guard entry.direction == .credit, entry.category != .transfers,
+                  isInMonth(entry.occurredAt, month, calendar: calendar) else {
                 return partial
             }
             return partial + entry.amount

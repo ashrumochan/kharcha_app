@@ -125,6 +125,14 @@ enum MoneyFormat {
 }
 
 enum MonthTitle {
+    static func canAdvance(from date: Date, through latest: Date?, calendar: Calendar) -> Bool {
+        guard let next = shifted(date, by: 1, calendar: calendar),
+              let lastMonth = calendar.dateInterval(of: .month, for: max(Date(), latest ?? Date()))?.start else {
+            return false
+        }
+        return next <= lastMonth
+    }
+
     static func shifted(_ date: Date, by months: Int, calendar: Calendar) -> Date? {
         guard let start = calendar.dateInterval(of: .month, for: date)?.start else { return nil }
         return calendar.date(byAdding: .month, value: months, to: start)

@@ -41,6 +41,20 @@ final class InsightsTests: XCTestCase {
         XCTAssertEqual(SpendMath.changeFraction(current: -200, previous: -100), -1)
     }
 
+    func testCategoryMatchesDirectionAndTransfersDoNotCountAsIncome() {
+        let entries = [
+            item(100, 2026, 12, 1, .income, .debit),
+            item(20, 2026, 12, 2, .income, .refund),
+            item(500, 2026, 12, 3, .transfers, .credit),
+            item(1000, 2026, 12, 4, .income, .credit)
+        ]
+        let summary = Insights.summary(entries: entries, month: date(2026, 12, 18), calendar: calendar)
+        XCTAssertEqual(entries[0].category, .other)
+        XCTAssertEqual(entries[1].category, .other)
+        XCTAssertEqual(summary.spend, 80)
+        XCTAssertEqual(summary.income, 1000)
+    }
+
     func testCategoryDrillDownKeepsTheMonth() {
         let entries = [
             item(10, 2026, 12, 1, .transport, .debit),

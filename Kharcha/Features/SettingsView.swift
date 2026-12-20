@@ -178,9 +178,11 @@ struct SettingsView: View {
             }
             .sheet(item: $importResult) { result in
                 CSVImportPreviewView(result: result, possibleDuplicates: possibleDuplicates) { accepted in
-                    importEntries(accepted)
-                    importResult = nil
+                    if accepted.isEmpty || importEntries(accepted) {
+                        importResult = nil
+                    }
                 }
+                .storageErrorAlert()
             }
             .alert(item: $notice) { item in
                 Alert(title: Text(item.title), message: Text(item.message), dismissButton: .default(Text("OK")))
@@ -279,8 +281,8 @@ struct SettingsView: View {
             || error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled
     }
 
-    private func importEntries(_ entries: [LedgerEntry]) {
-        guard !entries.isEmpty else { return }
+    private func importEntries(_ entries: [LedgerEntry]) -> Bool {
+        guard !entries.isEmpty else { return true }
         // The preview already removed duplicates; this is a final guard against
         // rows that match something saved in the meantime.
         let deduped = DuplicateDetector.removingDuplicates(
@@ -292,19 +294,20 @@ struct SettingsView: View {
                 title: "Nothing new to import",
                 message: "Every row matches a transaction that is already recorded."
             )
-            return
+            return true
         }
         let now = Date()
         for entry in deduped.accepted {
             context.insert(Transaction(entry: entry, createdAt: now))
         }
-        guard PersistenceController.shared.save(context) else { return }
+        guard PersistenceController.shared.save(context) else { return false }
         var message = "\(deduped.accepted.count) transaction\(deduped.accepted.count == 1 ? "" : "s") added from the CSV file."
         if deduped.skipped > 0 {
             message += " \(deduped.skipped) duplicate\(deduped.skipped == 1 ? " was" : "s were") skipped."
         }
         message += " You can edit them from Transactions."
         notice = SettingsNotice(title: "Imported", message: message)
+        return true
     }
 
     private func removeSampleData() {
