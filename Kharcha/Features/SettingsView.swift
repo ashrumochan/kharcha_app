@@ -182,6 +182,7 @@ struct SettingsView: View {
                         importResult = nil
                     }
                 }
+                .id(result.id)
                 .storageErrorAlert()
             }
             .alert(item: $notice) { item in
@@ -254,7 +255,7 @@ struct SettingsView: View {
                             warnings.append("\(deduped.skipped) identical alerts were skipped.")
                         }
                         if !possible.isEmpty {
-                            warnings.append("Possible duplicates are marked below. Uncheck any you do not want to import.")
+                            warnings.append("Possible duplicates are unchecked below — tick any that are separate real charges.")
                         }
                         let result = CSVImportResult(entries: deduped.accepted, totalRows: parsed.totalRows,
                                                      skippedRows: parsed.skippedRows + deduped.skipped, warnings: warnings)
@@ -348,7 +349,16 @@ struct CSVImportPreviewView: View {
     let result: CSVImportResult
     let possibleDuplicates: Set<Int>
     var onDecision: ([LedgerEntry]) -> Void
-    @State private var excluded: Set<Int> = []
+    @State private var excluded: Set<Int>
+
+    init(result: CSVImportResult, possibleDuplicates: Set<Int>, onDecision: @escaping ([LedgerEntry]) -> Void) {
+        self.result = result
+        self.possibleDuplicates = possibleDuplicates
+        self.onDecision = onDecision
+        // Possible duplicates start unchecked so re-importing a statement does
+        // not silently add them again. Tick any row that is a separate charge.
+        _excluded = State(initialValue: possibleDuplicates)
+    }
 
     private var selected: [LedgerEntry] {
         result.entries.enumerated().filter { !excluded.contains($0.offset) }.map(\.element)
@@ -372,7 +382,7 @@ struct CSVImportPreviewView: View {
                 } footer: {
                     Text(result.isEmpty
                          ? "Nothing can be imported from this file."
-                         : "Review the transactions below. Uncheck any rows to exclude them.")
+                         : "Rows marked “Possible duplicate” are unchecked — tick them if they are separate real charges.")
                 }
                 if !result.entries.isEmpty {
                     Section("Transactions") {

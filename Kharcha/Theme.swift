@@ -104,18 +104,38 @@ enum MoneyFormat {
     }
 
     static func parse(_ text: String) -> Decimal? {
-        let currencyStripped = text
-            .replacingOccurrences(of: "₹", with: "")
-            .replacingOccurrences(of: "Rs.", with: "")
-            .replacingOccurrences(of: "Rs", with: "")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard currencyStripped.range(of: #"^[+-]?(?:(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})*,\d{3})(?:\.\d{0,2})?|\.\d{1,2})$"#,
-                                     options: .regularExpression) != nil else { return nil }
-        let cleaned = currencyStripped.replacingOccurrences(of: ",", with: "")
-        guard cleaned.range(of: #"^[+-]?(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$"#, options: .regularExpression) != nil,
-              let value = Decimal(string: cleaned, locale: Locale(identifier: "en_US_POSIX")),
-              abs(value) <= 1_000_000_000_000 else { return nil }
-        return value
+        var value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return nil }
+
+        let leadingCurrency = #"(?i)^\s*(?:₹|rs\.?|inr)\s*"#
+        let trailingCurrency = #"(?i)\s*(?:₹|rs\.?|inr)\s*$"#
+        var negative = false
+        var hasSign = false
+        var changed = true
+        while changed {
+            changed = false
+            let beforeCurrency = value
+            value = value
+                .replacingOccurrences(of: leadingCurrency, with: "", options: .regularExpression)
+                .replacingOccurrences(of: trailingCurrency, with: "", options: .regularExpression)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if value != beforeCurrency { changed = true }
+            if let first = value.first, first == "-" || first == "+" {
+                guard !hasSign else { return nil }
+                hasSign = true
+                if first == "-" { negative = true }
+                value.removeFirst()
+                value = value.trimmingCharacters(in: .whitespacesAndNewlines)
+                changed = true
+            }
+        }
+        guard value.range(of: #"^(?:(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})*,\d{3})(?:\.\d{0,2})?|\.\d{1,2})$"#,
+                          options: .regularExpression) != nil else { return nil }
+        let cleaned = value.replacingOccurrences(of: ",", with: "")
+        guard cleaned.range(of: #"^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$"#, options: .regularExpression) != nil,
+              let magnitude = Decimal(string: cleaned, locale: Locale(identifier: "en_US_POSIX")),
+              abs(magnitude) <= 1_000_000_000_000 else { return nil }
+        return negative ? -magnitude : magnitude
     }
 
     static func editable(_ value: Decimal) -> String {

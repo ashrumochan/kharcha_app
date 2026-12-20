@@ -187,11 +187,76 @@ final class AlertParserTests: XCTestCase {
         XCTAssertEqual(draft.merchantConfidence, .missing)
     }
 
+    func testBalancePrefixVariantsAreIgnored() {
+        for prefix in ["Avl. Bal.", "Bal.", "Available Balance is", "Avl Bal:", "Available credit limit is", "Credit limit:"] {
+            let text = "\(prefix) Rs 10,000. Rs 500 debited to VPA swiggy@okhdfcbank"
+            let draft = parser.parse(text)
+            XCTAssertEqual(draft.amount, 500, prefix)
+            XCTAssertEqual(draft.amountConfidence, .detected, prefix)
+        }
+    }
+
+    func testPostfixCashbackAmountIsNotUsedAsSpend() {
+        let draft = parser.parse("₹50 cashback on purchase of ₹500 from Swiggy")
+        XCTAssertEqual(draft.amount, 500)
+        XCTAssertEqual(draft.amountConfidence, .detected)
+    }
+
     func testNEFTDoesNotAssumeAnOwnedAccountTransfer() {
         let draft = parser.parse("Rs 5,000 debited from A/c XX1234 on 18-12-26 to NEFT Rahul Sharma")
         XCTAssertEqual(draft.amount, 5000)
         XCTAssertEqual(draft.paymentMethod, "NEFT · A/c XX1234")
         XCTAssertEqual(draft.direction, .debit)
         XCTAssertEqual(draft.category, .other)
+    }
+
+    func testNEFTStripsRailTokenAndIgnoresSupportEmail() {
+        let draft = parser.parse(
+            "Rs 5,000 debited from A/c XX1234 on 18-12-26 to NEFT Rahul Sharma. For queries write to care@hdfcbank.com"
+        )
+        XCTAssertEqual(draft.amount, 5000)
+        XCTAssertEqual(draft.merchant, "Rahul Sharma")
+        XCTAssertEqual(draft.paymentMethod, "NEFT · A/c XX1234")
+        XCTAssertEqual(draft.direction, .debit)
+    }
+
+    func testSupportEmailIsNotTreatedAsUPI() {
+        let draft = parser.parse("Rs 500 debited from A/c XX1234 on 18-12-26. Contact care@hdfcbank.com")
+        XCTAssertEqual(draft.amount, 500)
+        XCTAssertEqual(draft.paymentMethod, "A/c XX1234")
+        XCTAssertEqual(draft.direction, .debit)
+    }
+
+    func testPaymentReceivedIsCredit() {
+        let draft = parser.parse("Payment of Rs. 500 received from Zomato on 18-12-26 at 2:35 PM")
+        XCTAssertEqual(draft.amount, 500)
+        XCTAssertEqual(draft.direction, .credit)
+        XCTAssertEqual(draft.category, .income)
+        XCTAssertEqual(draft.merchant, "Zomato")
+    }
+
+    func testRailSeparatorsAndReferenceAreStrippedFromMerchant() {
+        let draft = parser.parse("Rs 500 debited to UPI-SWIGGY-123456 on 18-12-26")
+        XCTAssertEqual(draft.amount, 500)
+        XCTAssertEqual(draft.merchant, "Swiggy")
+        XCTAssertEqual(draft.paymentMethod, "UPI")
+        XCTAssertEqual(draft.direction, .debit)
+    }
+
+    func testChargedCardAlertIsDebit() {
+        let draft = parser.parse("Your card was charged Rs 500 at Amazon on 18-12-26")
+        XCTAssertEqual(draft.amount, 500)
+        XCTAssertEqual(draft.direction, .debit)
+        XCTAssertEqual(draft.directionConfidence, .detected)
+        XCTAssertEqual(draft.merchant, "Amazon")
+    }
+
+    func testRefundFooterAfterDebitDoesNotChangeDirection() {
+        let draft = parser.parse(
+            "Rs. 500 debited from A/c XX1234 on 18-12-26. Refund of failed transaction, if any, will be credited."
+        )
+        XCTAssertEqual(draft.amount, 500)
+        XCTAssertEqual(draft.direction, .debit)
+        XCTAssertEqual(draft.directionConfidence, .detected)
     }
 }

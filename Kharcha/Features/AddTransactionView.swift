@@ -124,7 +124,7 @@ struct AddTransactionView: View {
                     pendingManual = nil
                 }
             } message: {
-                Text("A transaction with the same amount and merchant is already recorded. If this is the same alert entered twice, cancel to avoid a duplicate.")
+                Text("A matching transaction is already recorded. If this is the same alert entered twice, cancel to avoid a duplicate.")
             }
             .onAppear(perform: consumePending)
             .task {
@@ -327,7 +327,12 @@ struct AddTransactionView: View {
         context.insert(Transaction(entry: entry))
         guard PersistenceController.shared.perform(context, changes: {
             if categoryEdited {
-                try MerchantMemory.remember(merchant: entry.merchant, category: entry.category, in: context)
+                try MerchantMemory.remember(
+                    merchant: entry.merchant,
+                    category: entry.category,
+                    direction: entry.direction,
+                    in: context
+                )
             }
         }) else { return }
         pendingManual = nil

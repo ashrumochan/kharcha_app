@@ -187,7 +187,8 @@ public enum RecurringDetector {
         let lastCategory = entries.last?.category ?? .other
         let bestCount = counts.values.max() ?? 0
         let tied = counts.filter { $0.value == bestCount }.map(\.key)
-        return tied.contains(lastCategory) ? lastCategory : (tied.first ?? lastCategory)
+        if tied.contains(lastCategory) { return lastCategory }
+        return tied.min { $0.rawValue < $1.rawValue } ?? lastCategory
     }
 
     private static func monthlyEquivalent(average: Decimal, cadence: RecurringCadence) -> Decimal {

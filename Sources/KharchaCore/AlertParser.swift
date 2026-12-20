@@ -5,6 +5,9 @@ import Foundation
 /// so the review screen can show what was found versus assumed.
 public struct AlertParser: Sendable {
     private static let regexCache = NSCache<NSString, NSRegularExpression>()
+    /// Common Indian UPI handle endings; used to avoid treating a customer-care
+    /// email address in an alert footer as a UPI payment.
+    private static let upiSuffixes = #"(?:ok[a-z0-9]+|ybl|ibl|axl|apl|upi|paytm|wa[a-z0-9]+|jio[a-z0-9]*|freecharge|barodampay|barodacb|kotak|kmbl|yesbank|yesg|idfcbank|idfcfirst|federal|rbl|cnrb|airtel[a-z]*|mobikwik|payu|icici|sbi|hdfcbank|axisbank)"#
 
     private static func regex(_ pattern: String) -> NSRegularExpression? {
         let key = pattern as NSString
@@ -66,14 +69,29 @@ public struct AlertParser: Sendable {
 
     private func detectDirection(_ text: String) -> (TransactionDirection, DetectionConfidence) {
         let lower = text.lowercased()
-        if lower.range(of: #"\b(?:refunded|reversed|refund\s+(?:of|for|was|has|credited|received)|reversal\s+(?:of|for|was|has|credited))\b|\brefund\s*(?=₹|rs\.?\s*\d|inr\s*\d)"#,
-                       options: .regularExpression) != nil {
-            return (.refund, .detected)
+        let debitPattern = #"\b(?:debited|debit(?!\s*card)|spent|paid|sent|charged|withdrawn|purchase|deducted|transferred|payment|autopay|auto-pay|used\s+(?:at|for|on|with))\b"#
+
+        // A footer such as "Refund of failed transaction will be credited" is
+        // not a refund transaction when a debit already happened earlier.
+        let refundPattern = #"\b(?:refunded|reversed|refund\s+(?:of|for|was|has|credited|received)|reversal\s+(?:of|for|was|has|credited))\b|\brefund\s*(?=₹|rs\.?\s*\d|inr\s*\d)"#
+        if let refundLocation = firstMatchLocation(pattern: refundPattern, in: lower) {
+            let debitLocation = firstMatchLocation(pattern: debitPattern, in: lower)
+            if debitLocation == nil || refundLocation <= debitLocation! {
+                return (.refund, .detected)
+            }
+        }
+
+        // "Payment of Rs 500 received from X" is incoming money even though the
+        // word "payment" appears earlier than "received".
+        if lower.range(
+            of: #"\bpayment\b[^!\n]{0,60}\breceived\b|\breceived\s+payment\b"#,
+            options: .regularExpression
+        ) != nil {
+            return (.credit, .detected)
         }
 
         // "credit card" describes a payment method, not incoming money.
         let creditPattern = #"\b(?:credited|credit(?!\s*card)|received|deposited)\b"#
-        let debitPattern = #"\b(?:debited|debit(?!\s*card)|spent|paid|sent|withdrawn|purchase|deducted|transferred|payment|autopay|auto-pay)\b"#
         let creditIndex = firstMatchLocation(pattern: creditPattern, in: lower)
         let debitIndex = firstMatchLocation(pattern: debitPattern, in: lower)
 
@@ -131,7 +149,7 @@ public struct AlertParser: Sendable {
         let start = max(0, location - 36)
         let prefix = ns.substring(with: NSRange(location: start, length: location - start)).lowercased()
         return prefix.range(
-            of: #"\b(?:bal(?:ance)?|(?:available|avl)(?:\s+(?:bal(?:ance)?|limit|lmt))?|limit|lmt)\s*(?:is|:|=|-)?\s*$"#,
+            of: #"\b(?:bal(?:ance)?\.?|(?:available|avl)\.?(?:\s+(?:credit\s+)?(?:bal(?:ance)?|limit|lmt)\.?)?|(?:credit\s+)?limit\.?|lmt\.?)\s*(?:is|:|=|-)?\s*$"#,
             options: .regularExpression
         ) != nil
     }
@@ -140,8 +158,21 @@ public struct AlertParser: Sendable {
         let ns = text as NSString
         let start = max(0, location - 28)
         let prefix = ns.substring(with: NSRange(location: start, length: location - start)).lowercased()
-        return prefix.range(
-            of: #"\b(?:cashback|reward|discount|saved)(?:\s+(?:of|worth|up to))?\s*[:=-]?\s*$"#,
+        if prefix.range(
+            of: #"\b(?:cashback|reward|discount|saved)\.?(?:\s+(?:of|worth|up to))?\s*[:=-]?\s*$"#,
+            options: .regularExpression
+        ) != nil {
+            return true
+        }
+        // Also treat a postfix reward label as a reward, for example
+        // "₹50 cashback on purchase of ₹500".
+        let suffixLength = min(40, ns.length - location)
+        guard suffixLength > 0 else { return false }
+        let suffix = ns.substring(with: ns.rangeOfComposedCharacterSequences(
+            for: NSRange(location: location, length: suffixLength)
+        )).lowercased()
+        return suffix.range(
+            of: #"^(?:₹\s*|rs\.?\s*|inr\.?\s*)?[\d,]+(?:\.\d{1,2})?\s*(?:cashback|reward|discount|saved)\b"#,
             options: .regularExpression
         ) != nil
     }
@@ -262,9 +293,10 @@ public struct AlertParser: Sendable {
     }
 
     private func detectMerchant(in text: String) -> MerchantHit? {
+        let handle = #"[A-Za-z0-9._-]+@"# + Self.upiSuffixes + #"(?![A-Za-z0-9-])(?!\.[A-Za-z0-9])"#
         let patterns: [(pattern: String, isInfo: Bool)] = [
             (#"\b(?:VPA|UPI\s*ID|UPI\s*Handle)\s*[:\-]?\s*([A-Za-z0-9._-]+@[A-Za-z0-9.-]+)"#, false),
-            (#"\b(?:to|from)\s+(?:VPA\s+)?([A-Za-z0-9._-]+@[A-Za-z0-9.-]+)"#, false),
+            (#"\b(?:to|from)\s+(?:VPA\s+)?("# + handle + #")"#, false),
             (#"\bInfo\s*[:\-]\s*([^\n\r]+)"#, true),
             (#"\bfrom\s+([A-Za-z][A-Za-z0-9&'.-]*(?:\s+[A-Za-z0-9&'.-]+){0,5}?)(?=\s+(?:credited|has been|on|via|towards|for|to|is)\b|[.,;]|$)"#, false),
             (#"\b(?:paid|sent|transferred|payment|payout|money)\s+(?:to|towards)\s+([A-Za-z][A-Za-z0-9&'.-]*(?:\s+[A-Za-z0-9&'.-]+){0,5}?)(?=\s+(?:using|via|on|for|from|is|was|has|successfully|through)\b|[.,;]|$)"#, false),
@@ -289,6 +321,18 @@ public struct AlertParser: Sendable {
             .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
 
+        // Strip a leading payment rail token and trailing reference from
+        // narrations such as "to NEFT Rahul Sharma-123456" or "UPI-SWIGGY-123456".
+        value = value.replacingOccurrences(
+            of: #"(?i)^(?:neft|imps|rtgs|upi|pos|atm|ach|nach)(?:\s+|[-:/])+(?=\S)"#,
+            with: "",
+            options: .regularExpression
+        )
+        value = value.replacingOccurrences(
+            of: #"(?i)[\s/|:-]+\d{4,}\s*$"#,
+            with: "",
+            options: .regularExpression
+        )
         // Drop trailing bank boilerplate that sometimes follows an Info field.
         value = value.replacingOccurrences(
             of: #"(?i)\s+(?:avl|avail|available|bal|balance|ref|txn|transaction|upi\s+ref|limit|lmt)\b.*$"#,
@@ -368,7 +412,7 @@ public struct AlertParser: Sendable {
         let walletPattern = #"\b(paytm\s+wallet|phonepe\s+wallet|amazon\s+pay|mobikwik|freecharge|airtel\s+money|jiomoney|wallet)\b"#
         let wallet = captures(walletPattern, in: text).first?.groups.first.map(canonicalWallet)
 
-        let handlePattern = #"[A-Za-z0-9._-]+@[A-Za-z0-9.-]+"#
+        let handlePattern = #"[A-Za-z0-9._-]+@"# + Self.upiSuffixes + #"(?![A-Za-z0-9-])(?!\.[A-Za-z0-9])"#
         let mentionsHandle = firstMatchLocation(pattern: handlePattern, in: text) != nil
         let mentionsUPIWords = lower.range(of: #"\b(?:upi|vpa|phonepe|gpay|google\s+pay|bhim|paytm)\b"#, options: .regularExpression) != nil
         let mentionsUPI = mentionsHandle || mentionsUPIWords

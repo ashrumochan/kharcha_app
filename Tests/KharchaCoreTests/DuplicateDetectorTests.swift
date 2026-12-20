@@ -90,6 +90,21 @@ final class DuplicateDetectorTests: XCTestCase {
         XCTAssertEqual(DuplicateDetector.possibleDuplicateIndices(in: candidates, existing: existing), expected)
     }
 
+    func testConfirmedDuplicateMatchesIdenticalAlertAfterMerchantEdit() {
+        let first = entry(amount: 250, date: date(2026, 12, 18, 12, 0), merchant: "Swiggy", raw: "Rs 250 paid to VPA swiggy@okhdfcbank")
+        let edited = entry(amount: 250, date: date(2026, 12, 18, 12, 0), merchant: "Office Lunch", raw: "Rs 250 paid to VPA swiggy@okhdfcbank")
+        XCTAssertNotNil(DuplicateDetector.confirmedDuplicate(of: edited, in: [first]))
+        let result = DuplicateDetector.removingDuplicates(from: [edited], existing: [first], confirmedOnly: true)
+        XCTAssertTrue(result.accepted.isEmpty)
+        XCTAssertEqual(result.skipped, 1)
+    }
+
+    func testManualDuplicateWarningMatchesIdenticalAlertAfterMerchantEdit() {
+        let first = entry(amount: 250, date: date(2026, 12, 18, 9, 0), merchant: "Swiggy", raw: "Rs 250 paid to VPA swiggy@okhdfcbank")
+        let edited = entry(amount: 250, date: date(2026, 12, 18, 18, 0), merchant: "Office Lunch", raw: "Rs 250 paid to VPA swiggy@okhdfcbank")
+        XCTAssertNotNil(DuplicateDetector.duplicate(of: edited, in: [first]))
+    }
+
     private func entry(
         amount: Decimal,
         date: Date,

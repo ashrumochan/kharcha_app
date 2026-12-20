@@ -57,7 +57,6 @@ public enum DuplicateDetector {
     private struct AlertKey: Hashable {
         var amount: Decimal
         var direction: TransactionDirection
-        var merchant: String
         var text: String
 
         init?(_ entry: LedgerEntry) {
@@ -65,7 +64,6 @@ public enum DuplicateDetector {
             guard !text.isEmpty else { return nil }
             self.amount = entry.amount
             self.direction = entry.direction
-            self.merchant = MerchantNormalizer.key(for: entry.merchant)
             self.text = text
         }
     }
@@ -119,13 +117,13 @@ public enum DuplicateDetector {
     }
 
     /// Only an identical alert with a matching reference or nearby timestamp
-    /// is strong enough for unattended deduplication.
+    /// is strong enough for unattended deduplication. Merchant is not compared
+    /// because the first copy may have been renamed or recategorised by the user.
     public static func confirmedDuplicate(of entry: LedgerEntry, in existing: [LedgerEntry]) -> LedgerEntry? {
         let text = normalizedAlertText(entry.rawAlertText)
         guard !text.isEmpty else { return nil }
         return existing.first { candidate in
             guard candidate.direction == entry.direction, candidate.amount == entry.amount,
-                  MerchantNormalizer.key(for: candidate.merchant) == MerchantNormalizer.key(for: entry.merchant),
                   normalizedAlertText(candidate.rawAlertText) == text else { return false }
             return abs(candidate.occurredAt.timeIntervalSince(entry.occurredAt)) <= 300
                 || transactionReference(entry.rawAlertText) != nil
@@ -140,8 +138,9 @@ public enum DuplicateDetector {
         return String(text[range])
     }
 
-    /// A duplicate must match direction, amount and merchant. It is then either
-    /// the same alert text, or a very close charge in time.
+    /// A duplicate must match direction and amount. Identical alert text is
+    /// enough even if the first copy was renamed; otherwise the merchant must
+    /// also match and the charges must be very close in time.
     public static func duplicate(
         of entry: LedgerEntry,
         in existing: [LedgerEntry],
@@ -156,6 +155,10 @@ public enum DuplicateDetector {
                 return false
             }
 
+            if !alertKey.isEmpty, normalizedAlertText(candidate.rawAlertText) == alertKey {
+                return true
+            }
+
             let candidateMerchantKey = MerchantNormalizer.key(for: candidate.merchant)
             let sameMerchant: Bool
             if merchantKey.isEmpty || candidateMerchantKey.isEmpty {
@@ -166,10 +169,6 @@ public enum DuplicateDetector {
                 sameMerchant = candidateMerchantKey == merchantKey
             }
             guard sameMerchant else { return false }
-
-            if !alertKey.isEmpty, normalizedAlertText(candidate.rawAlertText) == alertKey {
-                return true
-            }
 
             return abs(candidate.occurredAt.timeIntervalSince(entry.occurredAt)) <= timeWindow
         }

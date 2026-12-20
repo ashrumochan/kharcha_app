@@ -134,7 +134,9 @@ public enum CSVImporter {
         rules: [String: SpendCategory] = [:]
     ) -> CSVImportResult {
         var content = text.replacingOccurrences(of: "\u{FEFF}", with: "")
-        content = content.replacingOccurrences(of: "\r\n", with: "\n")
+        content = content
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
         guard !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return CSVImportResult(
                 entries: [],
@@ -191,7 +193,7 @@ public enum CSVImporter {
                 && cell(row, columns.credit).isEmpty
                 && (ISO8601DateFormatter.kharchaTimestamp.date(from: cell(row, columns.timestamp))
                     ?? parseDate(cell(row, columns.date), time: cell(row, columns.time), calendar: calendar)) != nil
-                && cell(row, columns.amount).range(of: #"\b(?:cr|dr)\b"#, options: [.regularExpression, .caseInsensitive]) == nil
+                && amountDirection(cell(row, columns.amount)) == nil
                 && (parseAmount(cell(row, columns.amount)) ?? 0) < 0
         }
         var entries: [LedgerEntry] = []
@@ -237,12 +239,7 @@ public enum CSVImporter {
                 columnDirection = .credit
             } else if let amountValue, amountValue != 0 {
                 gross = abs(amountValue)
-                let lowerAmount = amountRaw.lowercased()
-                if lowerAmount.range(of: #"\bcr\b"#, options: .regularExpression) != nil {
-                    columnDirection = .credit
-                } else if lowerAmount.range(of: #"\bdr\b"#, options: .regularExpression) != nil {
-                    columnDirection = .debit
-                }
+                columnDirection = amountDirection(amountRaw)
             } else {
                 skipped += 1
                 continue
@@ -377,10 +374,10 @@ public enum CSVImporter {
             date: find(["date", "transaction date", "txn date", "tran date", "value date", "posting date", "date time", "transaction date time", "trans date", "booking date", "date of transaction"]),
             time: find(["time", "transaction time", "txn time", "value time"]),
             merchant: find(["merchant", "merchant name", "payee", "payee name", "beneficiary", "description", "narration", "transaction description", "transaction details", "transaction remarks", "particulars", "remarks", "details", "name"]),
-            amount: find(["amount", "transaction amount", "txn amount", "amount inr", "amount rs", "transaction amt", "amt", "value"]),
+            amount: find(["amount", "transaction amount", "transaction amount inr", "txn amount", "txn amount inr", "amount inr", "amount rs", "transaction amt", "amt", "value"]),
             currency: find(["currency", "currency code", "ccy"]),
-            debit: find(["debit", "debit amount", "debit amt", "debit amount inr", "withdrawal", "withdrawal amt", "withdrawal amount", "withdrawal amt inr", "withdrawal amount inr", "dr", "withdrawn", "money out", "outflow"]),
-            credit: find(["credit", "credit amount", "credit amt", "credit amount inr", "deposit", "deposit amt", "deposit amount", "deposit amt inr", "deposit amount inr", "cr", "deposited", "money in", "inflow"]),
+            debit: find(["debit", "debit amount", "debit amt", "debit amount inr", "debit inr", "withdrawal", "withdrawal amt", "withdrawal amount", "withdrawal amt inr", "withdrawal amount inr", "dr", "withdrawn", "money out", "outflow"]),
+            credit: find(["credit", "credit amount", "credit amount inr", "credit amt", "credit inr", "deposit", "deposit amt", "deposit amount", "deposit amt inr", "deposit amount inr", "cr", "deposited", "money in", "inflow"]),
             type: find(["type", "transaction type", "txn type", "dr cr", "drcr", "debit credit", "debit credit indicator", "direction", "transaction kind"]),
             category: find(["category", "bucket"]),
             payment: find(["payment method", "payment", "account", "account payment method", "mode", "payment mode", "method", "instrument"]),
@@ -477,17 +474,37 @@ public enum CSVImporter {
     }
 
     private static func directionFromType(_ raw: String) -> TransactionDirection? {
-        let lower = raw.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = raw.lowercased()
+            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !lower.isEmpty else { return nil }
         if lower.contains("refund") || lower.contains("reversal") { return .refund }
-        if lower.contains("credit card") || lower.contains("payment") || lower.contains("purchase")
-            || lower.contains("withdraw") || lower.contains("debit") || lower.contains("expense")
-            || lower.contains("spent") || lower == "dr" {
+        // Some statements write markers as "Dr." / "Cr." or "D" / "C".
+        let marker = lower.trimmingCharacters(in: CharacterSet(charactersIn: " ."))
+        // "Credit card payment" is an expense; other credit wording is income.
+        if lower.contains("credit card") || marker == "dr" || marker == "d"
+            || lower.contains("debit") || lower.contains("withdraw")
+            || lower.contains("expense") || lower.contains("spent")
+            || lower.contains("purchase") {
             return .debit
         }
         if lower.contains("credit") || lower.contains("income") || lower.contains("deposit")
-            || lower.contains("received") || lower.contains("inflow") || lower == "cr" {
+            || lower.contains("received") || lower.contains("inflow")
+            || marker == "cr" || marker == "c" {
             return .credit
+        }
+        if lower.contains("payment") { return .debit }
+        return nil
+    }
+
+    private static func amountDirection(_ raw: String) -> TransactionDirection? {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return nil }
+        if value.range(of: #"(?i)(?:^\s*cr\.?\s*|\s*cr\.?\s*$)"#, options: .regularExpression) != nil {
+            return .credit
+        }
+        if value.range(of: #"(?i)(?:^\s*dr\.?\s*|\s*dr\.?\s*$)"#, options: .regularExpression) != nil {
+            return .debit
         }
         return nil
     }
@@ -496,18 +513,62 @@ public enum CSVImporter {
         var value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else { return nil }
 
+        // Drop leading direction labels such as "Dr. 500" and trailing
+        // direction/currency labels such as "500 Dr." or "750 INR".
+        value = value
+            .replacingOccurrences(
+                of: #"(?i)^\s*(?:cr|dr)\.?\s*(?=[+-]?(?:₹|rs\.?|inr|\(|\d))"#,
+                with: "",
+                options: .regularExpression
+            )
+            .replacingOccurrences(of: #"(?i)\s*(?:cr|dr|inr)\.?\s*$"#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
         var negative = false
         if value.hasPrefix("("), value.hasSuffix(")") {
             negative = true
-            value = String(value.dropFirst().dropLast())
+            value = String(value.dropFirst().dropLast()).trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        if value.contains("-") { negative = true }
 
-        let pattern = #"(?i)^\s*[+-]?\s*(?:₹|rs\.?|inr)?\s*(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})*,\d{3})(?:\.\d{1,2})?\s*(?:cr|dr)?\s*$"#
+        // Peel a sign and currency label in either order: "-₹500", "₹-500",
+        // "Rs. -500".
+        let leadingCurrency = #"(?i)^\s*(?:₹|rs\.?|inr)\s*"#
+        var changed = true
+        while changed {
+            changed = false
+            if value.hasPrefix("-") {
+                negative = true
+                value.removeFirst()
+                changed = true
+            } else if value.hasPrefix("+") {
+                value.removeFirst()
+                changed = true
+            }
+            let stripped = value
+                .replacingOccurrences(of: leadingCurrency, with: "", options: .regularExpression)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if stripped != value {
+                value = stripped
+                changed = true
+            }
+        }
+        if value.hasPrefix("("), value.hasSuffix(")") {
+            negative = true
+            value = String(value.dropFirst().dropLast()).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        if value.hasSuffix("/-") {
+            value.removeLast(2)
+        } else if value.hasSuffix("-") {
+            negative = true
+            value.removeLast()
+        }
+        value = value.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        let pattern = #"^(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})*,\d{3})(?:\.\d{1,2})?$"#
         guard value.range(of: pattern, options: .regularExpression) != nil else { return nil }
-        let cleaned = value.replacingOccurrences(of: "[^0-9.]", with: "", options: .regularExpression)
-        guard cleaned.contains(where: \.isNumber),
-              let number = Decimal(string: cleaned, locale: Locale(identifier: "en_US_POSIX")) else {
+        let numeric = value.replacingOccurrences(of: ",", with: "")
+        guard numeric.contains(where: \.isNumber),
+              let number = Decimal(string: numeric, locale: Locale(identifier: "en_US_POSIX")) else {
             return nil
         }
         return negative ? -number : number
@@ -635,7 +696,9 @@ public enum CSVImporter {
     private static func extractMerchant(raw: String, fallback: String) -> String {
         let rawTrimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !rawTrimmed.isEmpty else {
-            return usableMerchant(fallback) ?? "Unknown"
+            if let name = usableMerchant(fallback) { return name }
+            if let strippedFallback = usableMerchant(stripNarrationAffixes(fallback)) { return strippedFallback }
+            return "Unknown"
         }
 
         let lower = rawTrimmed.lowercased()
@@ -666,6 +729,9 @@ public enum CSVImporter {
         }
         if let fallbackName = usableMerchant(fallback) {
             return fallbackName
+        }
+        if let strippedFallback = usableMerchant(stripNarrationAffixes(fallback)) {
+            return strippedFallback
         }
         return "Unknown"
     }

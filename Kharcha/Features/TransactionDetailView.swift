@@ -87,7 +87,12 @@ struct TransactionDetailView: View {
         transaction.notes = draft.notes.trimmingCharacters(in: .whitespacesAndNewlines)
         let saved = PersistenceController.shared.perform(context) {
             if categoryChanged {
-                try MerchantMemory.remember(merchant: transaction.merchant, category: draft.category, in: context)
+                try MerchantMemory.remember(
+                    merchant: transaction.merchant,
+                    category: draft.category,
+                    direction: transaction.direction,
+                    in: context
+                )
             }
         }
         if saved { dismiss() }
@@ -95,8 +100,16 @@ struct TransactionDetailView: View {
 }
 
 enum MerchantMemory {
-    /// Stages a merchant category correction in the current context.
-    static func remember(merchant: String, category: SpendCategory, in context: ModelContext) throws {
+    /// Stages a merchant category correction in the current context. Credits
+    /// always categorise as Income, so a credit's category must not become a
+    /// rule that later forces this merchant's debits into a mismatched bucket.
+    static func remember(
+        merchant: String,
+        category: SpendCategory,
+        direction: TransactionDirection,
+        in context: ModelContext
+    ) throws {
+        guard direction != .credit else { return }
         let key = MerchantNormalizer.key(for: merchant)
         guard !key.isEmpty else { return }
         let existing = try context.fetch(FetchDescriptor<MerchantRule>())

@@ -33,8 +33,12 @@ public enum SharedImportStore {
             return consumeLegacy(legacy, defaults: previous)
         }
         for file in files {
-            guard let text = try? String(contentsOf: file, encoding: .utf8),
-                  (try? FileManager.default.removeItem(at: file)) != nil else { continue }
+            guard let text = try? String(contentsOf: file, encoding: .utf8), !text.isEmpty else {
+                // Do not keep retrying an unreadable or empty hand-off file.
+                try? FileManager.default.removeItem(at: file)
+                continue
+            }
+            guard (try? FileManager.default.removeItem(at: file)) != nil else { continue }
             return text
         }
         return consumeLegacy(legacy, defaults: previous)

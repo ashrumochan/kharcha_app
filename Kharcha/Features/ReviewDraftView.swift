@@ -104,7 +104,7 @@ struct ReviewDraftView: View {
                 pendingDuplicate = nil
             }
         } message: {
-            Text("A transaction with the same amount and merchant is already recorded. If this is the same message or email alert, cancel to avoid entering it twice.")
+            Text("A matching transaction is already recorded. If this is the same message or email alert, cancel to avoid entering it twice.")
         }
     }
 
@@ -194,7 +194,12 @@ struct ReviewDraftView: View {
         context.insert(Transaction(entry: entry))
         guard PersistenceController.shared.perform(context, changes: {
             if categoryEdited {
-                try MerchantMemory.remember(merchant: entry.merchant, category: entry.category, in: context)
+                try MerchantMemory.remember(
+                    merchant: entry.merchant,
+                    category: entry.category,
+                    direction: entry.direction,
+                    in: context
+                )
             }
         }) else { return }
         pendingDuplicate = nil

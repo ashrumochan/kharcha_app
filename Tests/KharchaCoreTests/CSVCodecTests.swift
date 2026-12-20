@@ -213,6 +213,127 @@ final class CSVCodecTests: XCTestCase {
         XCTAssertFalse(result.warnings.isEmpty)
     }
 
+    func testAmountsWithCurrencyPrefixesAndSuffixesAreParsedCorrectly() {
+        let csv = """
+        Date,Merchant,Amount
+        11/12/2026,Alpha,"Rs. 1,000.00"
+        12/12/2026,Beta,Rs.500.00
+        13/12/2026,Gamma,INR 750
+        14/12/2026,Delta,500 Dr.
+        15/12/2026,Epsilon,"1,000/-"
+        16/12/2026,Zeta,"1,23,456.78"
+        """
+        let result = CSVImporter.parse(text: csv, calendar: calendar)
+        XCTAssertEqual(result.entries.count, 6)
+        let amounts = result.entries
+            .sorted { $0.occurredAt < $1.occurredAt }
+            .map(\.amount)
+        XCTAssertEqual(amounts, [1000, Decimal(string: "500.00"), 750, 500, 1000, Decimal(string: "123456.78")])
+    }
+
+    func testAmountSuffixCrDrWithoutSpaceSetsDirection() {
+        let csv = """
+        Date,Merchant,Amount
+        18/12/2026,Shop,500DR
+        19/12/2026,Employer,1000CR
+        20/12/2026,Cafe,200 Dr.
+        """
+        let result = CSVImporter.parse(text: csv, calendar: calendar)
+        let ordered = result.entries.sorted { $0.occurredAt < $1.occurredAt }
+        XCTAssertEqual(ordered.map(\.amount), [500, 1000, 200])
+        XCTAssertEqual(ordered.map(\.direction), [.debit, .credit, .debit])
+    }
+
+    func testParenthesizedAndTrailingMinusAmountsAreExpenses() {
+        let csv = """
+        Date,Merchant,Amount
+        18/12/2026,Shop,"(500)"
+        19/12/2026,Cafe,500-
+        20/12/2026,Salary,50000
+        """
+        let result = CSVImporter.parse(text: csv, calendar: calendar)
+        let ordered = result.entries.sorted { $0.occurredAt < $1.occurredAt }
+        XCTAssertEqual(ordered.map(\.amount), [500, 500, 50000])
+        XCTAssertEqual(ordered.map(\.direction), [.debit, .debit, .credit])
+    }
+
+    func testSignedAmountsWithCurrencyAndDirectionLabels() {
+        let csv = """
+        Date,Merchant,Amount
+        18/12/2026,Shop,"Rs. -500.00"
+        19/12/2026,Cafe,"₹ -250.50"
+        20/12/2026,Store,"(1,500) Dr."
+        21/12/2026,Employer,"1,000/- CR"
+        22/12/2026,Other,"1,000/- Dr."
+        """
+        let result = CSVImporter.parse(text: csv, calendar: calendar)
+        XCTAssertEqual(result.entries.count, 5)
+        let ordered = result.entries.sorted { $0.occurredAt < $1.occurredAt }
+        XCTAssertEqual(ordered.map(\.amount), [500, Decimal(string: "250.5"), 1500, 1000, 1000])
+        XCTAssertEqual(ordered.map(\.direction), [.debit, .debit, .debit, .credit, .debit])
+    }
+
+    func testPaymentReceivedTypeIsCredit() {
+        let csv = """
+        Date,Merchant,Amount,Type
+        18/12/2026,Customer,1000,Payment Received
+        19/12/2026,Vendor,500,Payment
+        20/12/2026,Bank,200,Credit Card Payment
+        """
+        let result = CSVImporter.parse(text: csv, calendar: calendar)
+        let ordered = result.entries.sorted { $0.occurredAt < $1.occurredAt }
+        XCTAssertEqual(ordered.map(\.amount), [1000, 500, 200])
+        XCTAssertEqual(ordered.map(\.direction), [.credit, .debit, .debit])
+    }
+
+    func testTypeWhitespaceAndHeaderCurrencySuffixAreHandled() {
+        let csv = """
+        Date,Description,Transaction Amount (INR),Type
+        18/12/2026,Customer,1000,Payment Received
+        19/12/2026,Vendor,500,Credit   Card   Payment
+        """
+        let result = CSVImporter.parse(text: csv, calendar: calendar)
+        let ordered = result.entries.sorted { $0.occurredAt < $1.occurredAt }
+        XCTAssertEqual(ordered.map(\.amount), [1000, 500])
+        XCTAssertEqual(ordered.map(\.direction), [.credit, .debit])
+    }
+
+    func testMemoFallbackExtractsMerchantFromPhrase() {
+        let csv = """
+        Date,Memo,Amount
+        18/12/2026,Paid to Swiggy,500
+        """
+        let result = CSVImporter.parse(text: csv, calendar: calendar)
+        XCTAssertEqual(result.entries.first?.merchant, "Swiggy")
+        XCTAssertEqual(result.entries.first?.category, .foodDining)
+    }
+
+    func testLeadingAmountDirectionLabelsAreParsed() {
+        let csv = """
+        Date,Merchant,Amount
+        18/12/2026,Shop,Dr. 500
+        19/12/2026,Employer,"Cr. 1,000.50"
+        """
+        let result = CSVImporter.parse(text: csv, calendar: calendar)
+        let ordered = result.entries.sorted { $0.occurredAt < $1.occurredAt }
+        XCTAssertEqual(ordered.map(\.amount), [500, Decimal(string: "1000.50")])
+        XCTAssertEqual(ordered.map(\.direction), [.debit, .credit])
+    }
+
+    func testTypeMarkersWithDotsAndRemainingAmountLabelsAreParsed() {
+        let csv = """
+        Date,Merchant,Amount,Type
+        18/12/2026,Shop,"Dr. (500)",Dr.
+        19/12/2026,Employer,"Cr. (1,000)",Cr.
+        20/12/2026,Cafe,200,D
+        21/12/2026,Bank,300,C
+        """
+        let result = CSVImporter.parse(text: csv, calendar: calendar)
+        let ordered = result.entries.sorted { $0.occurredAt < $1.occurredAt }
+        XCTAssertEqual(ordered.map(\.amount), [500, 1000, 200, 300])
+        XCTAssertEqual(ordered.map(\.direction), [.debit, .credit, .debit, .credit])
+    }
+
     private func components(of date: Date?) -> [Int] {
         guard let date else { return [] }
         let parts = calendar.dateComponents([.year, .month, .day], from: date)

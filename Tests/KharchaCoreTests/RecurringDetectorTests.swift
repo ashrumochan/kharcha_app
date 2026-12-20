@@ -145,6 +145,22 @@ final class RecurringDetectorTests: XCTestCase {
         XCTAssertFalse(merchants.contains("Swiggy"))
     }
 
+    func testTiedCategoryIsDeterministic() {
+        let entries = [
+            item(500, 2026, 7, 16, "Regular bill", .bills),
+            item(500, 2026, 8, 16, "Regular bill", .bills),
+            item(500, 2026, 9, 16, "Regular bill", .subscriptions),
+            item(500, 2026, 10, 16, "Regular bill", .subscriptions),
+            item(500, 2026, 11, 16, "Regular bill", .other)
+        ]
+        let recurring = RecurringDetector.detect(
+            entries: entries,
+            reference: date(2026, 12, 19),
+            calendar: calendar
+        )
+        XCTAssertEqual(recurring.first?.category, .bills)
+    }
+
     private func item(
         _ amount: Int,
         _ year: Int,

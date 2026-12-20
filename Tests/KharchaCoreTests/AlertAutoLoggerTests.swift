@@ -52,7 +52,9 @@ final class AlertAutoLoggerTests: XCTestCase {
 
     func testPromotionalPurchaseLanguageIsNotLogged() {
         for text in ["Cashback available on successful purchase of ₹500.",
-                     "Get ₹20 cashback on successful purchase of ₹500."] {
+                     "Get ₹20 cashback on successful purchase of ₹500.",
+                     "Get 5% back when your card is used at Amazon for Rs 500.",
+                     "Card can be used at Amazon for Rs 500."] {
             XCTAssertEqual(AlertAutoLogger.prepare(text: text).status, .ignored)
         }
     }
@@ -99,6 +101,18 @@ final class AlertAutoLoggerTests: XCTestCase {
         }
     }
 
+    func testNegativeAndPromotionalWordingIsNotLogged() {
+        for text in [
+            "Rs 500 was not debited from your account.",
+            "Rs 500 was not deducted from your account.",
+            "Rs 500 was not\n\tdebited from your account.",
+            "Your card is eligible for cashback when used at Amazon for Rs 500.",
+            "Rs 500 transaction was not completed."
+        ] {
+            XCTAssertEqual(AlertAutoLogger.prepare(text: text).status, .ignored, text)
+        }
+    }
+
     func testEmptyAndMissingAmountTextsAreIgnored() {
         XCTAssertEqual(AlertAutoLogger.prepare(text: "   ", calendar: calendar).status, .ignored)
         XCTAssertEqual(AlertAutoLogger.prepare(text: "Your account has been debited", calendar: calendar).status, .ignored)
@@ -122,6 +136,171 @@ final class AlertAutoLoggerTests: XCTestCase {
         ] {
             XCTAssertEqual(AlertAutoLogger.prepare(text: text).status, .ignored)
         }
+    }
+
+    func testCommonCardAndCompletedPaymentAlertsAreReady() {
+        for text in [
+            "Your HDFC Bank Credit Card XX4421 has been used for Rs. 1,499.00 at AMAZON on 17-Dec-2026. Available limit Rs. 48,501.",
+            "Your payment of Rs. 500 to Swiggy was successful."
+        ] {
+            let result = AlertAutoLogger.prepare(text: text)
+            XCTAssertEqual(result.status, .ready, text)
+            XCTAssertEqual(result.entry?.direction, .debit, text)
+        }
+    }
+
+    func testCompletedRefundIsReady() {
+        let result = AlertAutoLogger.prepare(text: "Your refund of Rs. 500 has been processed.")
+        XCTAssertEqual(result.status, .ready)
+        XCTAssertEqual(result.entry?.direction, .refund)
+        XCTAssertEqual(result.entry?.amount, 500)
+    }
+
+    func testPaymentRequestsAreIgnored() {
+        for text in [
+            "Payment request of Rs 500 received from Swiggy. Pay now.",
+            "Collect request of Rs 500 from Zomato is pending.",
+            "Rs 500 payment request received. Approve in your UPI app."
+        ] {
+            XCTAssertEqual(AlertAutoLogger.prepare(text: text).status, .ignored, text)
+        }
+    }
+
+    func testTransferredAndSuccessfullyProcessedAreReady() {
+        let transfer = AlertAutoLogger.prepare(text: "Rs 500 transferred to Rahul Sharma on 18-12-26.")
+        XCTAssertEqual(transfer.status, .ready)
+        XCTAssertEqual(transfer.entry?.direction, .debit)
+        XCTAssertEqual(transfer.entry?.amount, 500)
+
+        let processed = AlertAutoLogger.prepare(
+            text: "Your payment of Rs 500 to Swiggy has been successfully processed."
+        )
+        XCTAssertEqual(processed.status, .ready)
+        XCTAssertEqual(processed.entry?.direction, .debit)
+        XCTAssertEqual(processed.entry?.amount, 500)
+    }
+
+    func testFailedTransactionRefundIsReady() {
+        let result = AlertAutoLogger.prepare(
+            text: "Refund of Rs 500 for your failed transaction has been credited to your account."
+        )
+        XCTAssertEqual(result.status, .ready)
+        XCTAssertEqual(result.entry?.direction, .refund)
+        XCTAssertEqual(result.entry?.amount, 500)
+    }
+
+    func testWordBoundaryDoesNotRejectMerchantNames() {
+        for text in ["Rs 500 paid to Hotpot.", "Rs 500 paid at Darwin Cafe."] {
+            let result = AlertAutoLogger.prepare(text: text)
+            XCTAssertEqual(result.status, .ready, text)
+            XCTAssertEqual(result.entry?.amount, 500, text)
+        }
+    }
+
+    func testPromoWhenCardUsedIsIgnored() {
+        for text in [
+            "Get Rs 100 off when your card is used at Amazon for Rs 500.",
+            "Save Rs 50 when you shop at Swiggy for Rs 500."
+        ] {
+            XCTAssertEqual(AlertAutoLogger.prepare(text: text).status, .ignored, text)
+        }
+    }
+
+    func testCompletedDebitWithOtpSafetyFooterIsReady() {
+        let result = AlertAutoLogger.prepare(
+            text: "Rs. 500 debited from A/c XX1234 on 18-12-26 to VPA swiggy@okhdfcbank. Never share your OTP/PIN with anyone.",
+            now: date(2026, 12, 18),
+            calendar: calendar
+        )
+        XCTAssertEqual(result.status, .ready)
+        XCTAssertEqual(result.entry?.amount, 500)
+    }
+
+    func testCardChargedAlertIsReady() {
+        let result = AlertAutoLogger.prepare(
+            text: "Your HDFC Bank Credit Card XX4421 was charged Rs. 1,499.00 at AMAZON on 17-Dec-2026.",
+            now: date(2026, 12, 18),
+            calendar: calendar
+        )
+        XCTAssertEqual(result.status, .ready)
+        XCTAssertEqual(result.entry?.amount, 1499)
+        XCTAssertEqual(result.entry?.direction, .debit)
+    }
+
+    func testCardCanBeChargedPromoIsIgnored() {
+        XCTAssertEqual(
+            AlertAutoLogger.prepare(text: "Card can be charged at Amazon for Rs 500.").status,
+            .ignored
+        )
+    }
+
+    func testRefundBeingProcessedIsIgnoredButProcessedReversalIsReady() {
+        XCTAssertEqual(
+            AlertAutoLogger.prepare(text: "Refund of Rs 500 is being processed.").status,
+            .ignored
+        )
+        let reversal = AlertAutoLogger.prepare(text: "Reversal of Rs 500 has been processed.")
+        XCTAssertEqual(reversal.status, .ready)
+        XCTAssertEqual(reversal.entry?.direction, .refund)
+    }
+
+    func testOtpDeliveryVariantsAreIgnored() {
+        for text in [
+            "Your OTP for payment of Rs 500 to Swiggy is 123456. Do not share it with anyone.",
+            "OTP for transaction of Rs 500 at Amazon: 654321",
+            "One-time password 445566 for your purchase of Rs 500 at Zomato."
+        ] {
+            XCTAssertEqual(AlertAutoLogger.prepare(text: text).status, .ignored, text)
+        }
+    }
+
+    func testOtpSafetyFooterVariantsDoNotRejectCompletedDebit() {
+        for text in [
+            "Rs 500 debited from A/c XX1234 at Swiggy. Do not share your OTP with anyone.",
+            "Rs 500 debited from A/c XX1234 at Swiggy. Bank never asks for OTP.",
+            "Rs 500 debited from A/c XX1234 at Swiggy. No OTP is required for this transaction."
+        ] {
+            let result = AlertAutoLogger.prepare(text: text)
+            XCTAssertEqual(result.status, .ready, text)
+            XCTAssertEqual(result.entry?.amount, 500, text)
+        }
+    }
+
+    func testFailedRefundsAndCreditsAreIgnored() {
+        for text in [
+            "Refund of Rs 500 failed.",
+            "Refund of Rs 500 could not be credited.",
+            "Refund of Rs 500 was not processed.",
+            "Rs 500 was not credited to your account.",
+            "Refund of Rs 500 not yet credited.",
+            "Your payment of Rs 500 to Swiggy was rejected."
+        ] {
+            XCTAssertEqual(AlertAutoLogger.prepare(text: text).status, .ignored, text)
+        }
+    }
+
+    func testCompletedRefundPhrasingsAreReady() {
+        for text in [
+            "Refund of Rs 500 has been completed.",
+            "Refund of Rs 500 processed successfully.",
+            "Refund of Rs 500 has been successfully processed.",
+            "Refund of Rs 500 was credited to your account.",
+            "Refund of Rs 500 for your failed UPI transaction was credited."
+        ] {
+            let result = AlertAutoLogger.prepare(text: text)
+            XCTAssertEqual(result.status, .ready, text)
+            XCTAssertEqual(result.entry?.direction, .refund, text)
+            XCTAssertEqual(result.entry?.amount, 500, text)
+        }
+    }
+
+    func testSuccessfulAlertWithConditionalFailureFooterIsReady() {
+        let result = AlertAutoLogger.prepare(
+            text: "Rs 500 debited from A/c XX1234 at Swiggy. If the transaction failed, the amount will be credited back."
+        )
+        XCTAssertEqual(result.status, .ready)
+        XCTAssertEqual(result.entry?.amount, 500)
+        XCTAssertEqual(result.entry?.direction, .debit)
     }
 
     func testSimilarChargesWithoutIdenticalAlertsAreNotConfirmedDuplicates() {
