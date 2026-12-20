@@ -24,7 +24,7 @@
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>CFBundleURLName</key>
-			<string>com.kharcha.app</string>
+			<string>com.ashrumochan.kharcha.app</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>kharcha</string>

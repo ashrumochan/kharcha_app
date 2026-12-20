@@ -2,7 +2,7 @@ import Foundation
 
 /// Each share has its own file so consecutive shares cannot overwrite one another.
 public enum SharedImportStore {
-    public static let appGroupID = "group.com.kharcha.app"
+    public static let appGroupID = "group.com.ashrumochan.kharcha"
 
     private static var directory: URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupID)?

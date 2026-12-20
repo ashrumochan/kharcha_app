@@ -28,7 +28,7 @@ Email inboxes cannot be read by third-party iOS apps either. For email alerts, u
 - **Automatic logging App Intent** — `LogAlertIntent` (“Log transaction alert”) is exposed to Shortcuts/App Shortcuts. It auto-saves only messages where an amount and debit/credit/refund direction are clearly detected, ignores OTPs, promotions, balance alerts and declined/failed payments, skips duplicates, and tags entries with source “Shortcut automation”.
 - **Duplicate protection** — manual review warns about matching amounts, merchants and types. Automatic logging skips matching alerts when their timestamps or transaction references support a duplicate match. CSV import marks possible duplicates for review.
 - **Optional app lock** — Face ID / Touch ID / passcode lock using LocalAuthentication, with a lock overlay and re-lock after 30 seconds in the background.
-- **Optional iCloud sync** — off by default; when enabled, Kharcha opens a CloudKit-backed SwiftData container (`iCloud.com.kharcha.app`) and falls back to local storage with a notice if CloudKit is unavailable. All models have inline defaults for CloudKit compatibility. First-run sample data is not seeded into a synced store.
+- **Local storage** — all data stays on device in SwiftData. CloudKit sync code exists (`iCloud.com.ashrumochan.kharcha.app`) but is disabled by default so the app builds with a free Personal Team; it can be re-enabled for a paid Apple Developer team (see Signing below).
 - **Design** — calm teal palette with adaptive light/dark colours, accessible charts with per-mark labels, VoiceOver-friendly rows, native tab bar (Dashboard / Transactions / Add / Reports / Settings), app icon and accent colour assets.
 - **Sample data** — seeded once on first local launch across the current and previous months, including recurring subscriptions and bills. Can be removed in Settings without affecting your own entries; deleting everything never resurrects samples.
 
@@ -47,7 +47,7 @@ KharchaCore (local Swift package)
     CSVCodec.swift          CSV export/importer and bank statement parsing
     KharchaStore.swift      ModelContainer factory + one-time seeding
     SampleData.swift        Date-relative demo ledger
-  Tests/KharchaCoreTests/   70 unit tests
+  Tests/KharchaCoreTests/   125 unit tests
 
 Kharcha/                    iOS app target (SwiftUI)
   KharchaApp.swift          App entry, container injection
@@ -83,15 +83,14 @@ Select the **Kharcha** scheme and run on an iPhone or simulator.
 
 The project uses these identifiers by default:
 
-- App bundle ID: `com.kharcha.app`
-- Share Extension bundle ID: `com.kharcha.app.share`
-- App Group: `group.com.kharcha.app`
-- CloudKit container: `iCloud.com.kharcha.app`
+- App bundle ID: `com.ashrumochan.kharcha.app`
+- Share Extension bundle ID: `com.ashrumochan.kharcha.app.share`
+- App Group: `group.com.ashrumochan.kharcha`
 - URL scheme: `kharcha`
 
-For a physical device or App Store build, set your Development Team in Xcode and create matching capabilities in your Apple Developer account (App Groups and iCloud/CloudKit). If you change any identifier, update it consistently in `project.yml`, `Kharcha/Kharcha.entitlements`, `KharchaShare/KharchaShare.entitlements`, `Shared/SharedImportStore.swift` and `PersistenceController.swift`, then re-run `xcodegen generate`.
+**Free Personal Team (default):** The project is local-only and declares only the App Group entitlement (supported by free Apple accounts), so it can be signed with a Personal Team in Xcode. `DEVELOPMENT_TEAM` is preset to `XMB25KXSUZ` in `project.yml`; replace it with your own team ID if different. If you change any identifier, update it consistently in `project.yml`, `Shared/SharedImportStore.swift` and the generated entitlements, then re-run `xcodegen generate`.
 
-If CloudKit is not configured for your team, leave iCloud sync off (the default) — the app runs fully locally. Turning it on without a valid container causes a local fallback with an explanatory notice rather than a crash.
+**Enabling iCloud sync (requires paid Apple Developer Program):** Personal teams do not support the iCloud capability. With a paid team, add `com.apple.developer.icloud-services` (`CloudKit`) and `com.apple.developer.icloud-container-identifiers` (`iCloud.com.ashrumochan.kharcha.app`) back to the `Kharcha` target entitlements in `project.yml`, set `AppCapabilities.iCloudSync = true` in `Kharcha/PersistenceController.swift`, run `xcodegen generate`, and enable iCloud/CloudKit for the App ID in the developer portal. The CloudKit container is `iCloud.com.ashrumochan.kharcha.app`.
 
 ### Shortcuts setup (automatic logging)
 

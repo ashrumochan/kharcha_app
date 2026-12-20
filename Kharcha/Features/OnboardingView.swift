@@ -30,7 +30,7 @@ struct OnboardingView: View {
                 pageView(
                     symbol: "iphone",
                     title: "Local first, private by default",
-                    message: "Everything is stored on this iPhone. You can optionally turn on Face ID or passcode lock and private iCloud sync in Settings. Demo sample data is added once so you can explore, and can be removed with one tap."
+                    message: "Everything is stored on this iPhone. You can optionally turn on Face ID or passcode lock in Settings. Demo sample data is added once so you can explore, and can be removed with one tap."
                 )
                 .tag(3)
             }

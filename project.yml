@@ -36,21 +36,19 @@ targets:
           - UIInterfaceOrientationPortrait
         CFBundleURLTypes:
           - CFBundleTypeRole: Editor
-            CFBundleURLName: com.kharcha.app
+            CFBundleURLName: com.ashrumochan.kharcha.app
             CFBundleURLSchemes:
               - kharcha
+    # Local-only by default so free Personal Team signing works. CloudKit
+    # requires a paid Apple Developer Program membership; see README to enable.
     entitlements:
       path: Kharcha/Kharcha.entitlements
       properties:
-        com.apple.developer.icloud-services:
-          - CloudKit
-        com.apple.developer.icloud-container-identifiers:
-          - iCloud.com.kharcha.app
         com.apple.security.application-groups:
-          - group.com.kharcha.app
+          - group.com.ashrumochan.kharcha
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.kharcha.app
+        PRODUCT_BUNDLE_IDENTIFIER: com.ashrumochan.kharcha.app
         PRODUCT_NAME: Kharcha
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
@@ -59,6 +57,7 @@ targets:
         MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "1"
         CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: XMB25KXSUZ
 
   KharchaShare:
     type: app-extension
@@ -84,10 +83,10 @@ targets:
       path: KharchaShare/KharchaShare.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.com.kharcha.app
+          - group.com.ashrumochan.kharcha
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.kharcha.app.share
+        PRODUCT_BUNDLE_IDENTIFIER: com.ashrumochan.kharcha.app.share
         PRODUCT_NAME: KharchaShare
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
@@ -95,6 +94,7 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         SKIP_INSTALL: YES
         CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: XMB25KXSUZ
 
 schemes:
   Kharcha:
@@ -103,6 +103,7 @@ schemes:
         Kharcha: all
     run:
       config: Debug
+      executable: Kharcha
     test:
       config: Debug
       targets:

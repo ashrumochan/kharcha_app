@@ -244,6 +244,19 @@ final class AlertAutoLoggerTests: XCTestCase {
         XCTAssertEqual(reversal.entry?.direction, .refund)
     }
 
+    func testICICIDebitAlertWithBeneficiaryCreditedWordingIsReady() {
+        let result = AlertAutoLogger.prepare(
+            text: "ICICI Bank Acct XX469 debited for Rs 1.00 on 20-Dec-26; SUSMITA SETHI credited. UPI:849429321896. Call 18002662 for dispute. SMS BLOCK 469 to 9215676766",
+            now: date(2026, 12, 20),
+            calendar: calendar
+        )
+        XCTAssertEqual(result.status, .ready, result.reason)
+        XCTAssertEqual(result.entry?.amount, 1)
+        XCTAssertEqual(result.entry?.direction, .debit)
+        XCTAssertEqual(result.entry?.merchant, "Susmita Sethi")
+        XCTAssertEqual(result.entry?.paymentMethod, "UPI · A/c XX469")
+    }
+
     func testOtpDeliveryVariantsAreIgnored() {
         for text in [
             "Your OTP for payment of Rs 500 to Swiggy is 123456. Do not share it with anyone.",

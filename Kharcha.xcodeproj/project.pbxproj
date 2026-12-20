@@ -72,12 +72,12 @@
 		25EC3174DF784A4D0B87768B /* PreviewSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewSupport.swift; sourceTree = "<group>"; };
 		51D35F391213DCE45C385561 /* SharedImportStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedImportStore.swift; sourceTree = "<group>"; };
 		81378EF818FA6F92F5C2698F /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
-		82202E5095E40A6F67FE0B67 /* Kharcha.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Kharcha.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		82202E5095E40A6F67FE0B67 /* Kharcha.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Kharcha.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8AD2FFF0F70838B3242A5578 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		94479C8C6E01A22A6320CBCD /* KharchaApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KharchaApp.swift; sourceTree = "<group>"; };
 		992E443B9E58A83775A48A26 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		997F059A96C8EA7144C5F963 /* AddTransactionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddTransactionView.swift; sourceTree = "<group>"; };
-		A5D16173AEC9C5A8F43E2693 /* KharchaShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = KharchaShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A5D16173AEC9C5A8F43E2693 /* KharchaShare.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = KharchaShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		AF54475F65BCDA6A5A74E4DB /* ImportRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportRouter.swift; sourceTree = "<group>"; };
 		B133FF3E8EE5992C10FA5E1B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		BBEA31A1A35670E071C60081 /* BudgetsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetsView.swift; sourceTree = "<group>"; };
@@ -240,9 +240,11 @@
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					13545DD5F322F3D3A9F8ADD2 = {
+						DevelopmentTeam = XMB25KXSUZ;
 						ProvisioningStyle = Automatic;
 					};
 					8A7A535930DD6FC0D227D14B = {
+						DevelopmentTeam = XMB25KXSUZ;
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -401,7 +403,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.pkharcha.app.share;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ashrumochan.kharcha.app.share;
 				PRODUCT_NAME = KharchaShare;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -425,7 +427,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.pkharcha.app.share;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ashrumochan.kharcha.app.share;
 				PRODUCT_NAME = KharchaShare;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -445,14 +447,13 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = XMB25KXSUZ;
 				INFOPLIST_FILE = Kharcha/Info.plist;
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.kharcha.app;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ashrumochan.kharcha.app;
 				PRODUCT_NAME = Kharcha;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
@@ -471,14 +472,13 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = XMB25KXSUZ;
 				INFOPLIST_FILE = Kharcha/Info.plist;
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.kharcha.app;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ashrumochan.kharcha.app;
 				PRODUCT_NAME = Kharcha;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;

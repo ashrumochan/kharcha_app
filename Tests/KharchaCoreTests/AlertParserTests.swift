@@ -86,6 +86,20 @@ final class AlertParserTests: XCTestCase {
         XCTAssertEqual(draft.paymentMethod, "A/c XX1234")
     }
 
+    func testICICIBeneficiaryCreditedAlertIsDebitWithBeneficiaryMerchant() {
+        let draft = parser.parse("ICICI Bank Acct XX469 debited for Rs 1.00 on 20-Dec-26; SUSMITA SETHI credited. UPI:849429321896. Call 18002662 for dispute. SMS BLOCK 469 to 9215676766")
+        XCTAssertEqual(draft.amount, 1)
+        XCTAssertEqual(draft.amountConfidence, .detected)
+        XCTAssertEqual(draft.direction, .debit)
+        XCTAssertEqual(draft.directionConfidence, .detected)
+        XCTAssertEqual(draft.merchant, "Susmita Sethi")
+        XCTAssertEqual(draft.paymentMethod, "UPI · A/c XX469")
+        let components = calendar.dateComponents([.year, .month, .day], from: draft.occurredAt)
+        XCTAssertEqual(components.year, 2026)
+        XCTAssertEqual(components.month, 12)
+        XCTAssertEqual(components.day, 20)
+    }
+
     func testRefundIsNotForcedToDebit() {
         let draft = parser.parse("Refund of Rs.199 from AMAZON credited to your card")
         XCTAssertEqual(draft.direction, .refund)

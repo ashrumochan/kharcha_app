@@ -298,6 +298,9 @@ public struct AlertParser: Sendable {
             (#"\b(?:VPA|UPI\s*ID|UPI\s*Handle)\s*[:\-]?\s*([A-Za-z0-9._-]+@[A-Za-z0-9.-]+)"#, false),
             (#"\b(?:to|from)\s+(?:VPA\s+)?("# + handle + #")"#, false),
             (#"\bInfo\s*[:\-]\s*([^\n\r]+)"#, true),
+            // ICICI-style alerts name the beneficiary after a semicolon:
+            // "Acct XX469 debited for Rs 1.00 on 20-Dec-26; SUSMITA SETHI credited."
+            (#"[;|]\s*([A-Za-z][A-Za-z0-9&'.-]*(?:\s+[A-Za-z0-9&'.-]+){0,5}?)\s+(?:credited|debited)\b"#, false),
             (#"\bfrom\s+([A-Za-z][A-Za-z0-9&'.-]*(?:\s+[A-Za-z0-9&'.-]+){0,5}?)(?=\s+(?:credited|has been|on|via|towards|for|to|is)\b|[.,;]|$)"#, false),
             (#"\b(?:paid|sent|transferred|payment|payout|money)\s+(?:to|towards)\s+([A-Za-z][A-Za-z0-9&'.-]*(?:\s+[A-Za-z0-9&'.-]+){0,5}?)(?=\s+(?:using|via|on|for|from|is|was|has|successfully|through)\b|[.,;]|$)"#, false),
             (#"\bto\s+([A-Za-z][A-Za-z0-9&'.-]*(?:\s+[A-Za-z0-9&'.-]+){0,5}?)(?=\s+(?:using|via|on|for|from|is|was|has|successfully|through)\b|[.,;]|$)"#, false),
@@ -379,7 +382,8 @@ public struct AlertParser: Sendable {
             "balance", "available", "limit", "lmt", "payment", "successful", "success",
             "transaction", "txn", "info", "refund", "credited", "debited", "spent", "paid",
             "sent", "transfer", "wallet", "netbanking", "none", "na", "null", "customer",
-            "dear", "savings", "current", "value", "date", "reference", "ref", "charges"
+            "dear", "savings", "current", "value", "date", "reference", "ref", "charges",
+            "amount", "total", "rs", "inr"
         ]
         if rejected.contains(lower) { return false }
         if let first = lower.split(separator: " ").first, rejected.contains(String(first)) {

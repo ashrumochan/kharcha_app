@@ -9,6 +9,13 @@ enum PreferenceKey {
     static let appLock = "appLockEnabled"
 }
 
+enum AppCapabilities {
+    /// CloudKit requires a paid Apple Developer Program membership and the
+    /// iCloud/CloudKit entitlements. The default project is local-only so it
+    /// can be signed with a free Personal Team. See README to enable sync.
+    static let iCloudSync = false
+}
+
 /// Owns the SwiftData container. iCloud sync is strictly opt-in; the preference
 /// is read at launch and mirrored to CloudKit only if the user enabled it.
 @MainActor
@@ -23,7 +30,8 @@ final class PersistenceController {
     static let shared = PersistenceController()
 
     private init() {
-        let wantsCloud = UserDefaults.standard.bool(forKey: PreferenceKey.iCloudSync)
+        let wantsCloud = AppCapabilities.iCloudSync
+            && UserDefaults.standard.bool(forKey: PreferenceKey.iCloudSync)
         if wantsCloud {
             do {
                 container = try KharchaStore.makeContainer(cloudKit: true)

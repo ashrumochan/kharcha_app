@@ -94,23 +94,25 @@ struct SettingsView: View {
                     }
                 }
 
-                Section {
-                    Toggle(isOn: iCloudBinding) {
-                        Label("Sync with iCloud", systemImage: "icloud")
+                if AppCapabilities.iCloudSync {
+                    Section {
+                        Toggle(isOn: iCloudBinding) {
+                            Label("Sync with iCloud", systemImage: "icloud")
+                        }
+                        Text(iCloudSync
+                             ? "Sync is on. Changes take effect the next time Kharcha launches."
+                             : "Off by default. When on, your transactions, budgets and merchant rules sync through your private iCloud database using CloudKit. Sample data is not added to a synced store.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    } header: {
+                        Text("Optional sync")
                     }
-                    Text(iCloudSync
-                         ? "Sync is on. Changes take effect the next time Kharcha launches."
-                         : "Off by default. When on, your transactions, budgets and merchant rules sync through your private iCloud database using CloudKit. Sample data is not added to a synced store.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                } header: {
-                    Text("Optional sync")
                 }
 
                 Section("Data on this iPhone") {
                     LabeledContent("Transactions", value: "\(transactions.count)")
                     LabeledContent("Currency", value: settings.first?.currencyCode ?? "INR")
-                    LabeledContent("Storage", value: iCloudSync ? "iCloud (applies next launch)" : "On device")
+                    LabeledContent("Storage", value: AppCapabilities.iCloudSync && iCloudSync ? "iCloud (applies next launch)" : "On device")
                     Button(role: .destructive) {
                         confirmRemoveSamples = true
                     } label: {
