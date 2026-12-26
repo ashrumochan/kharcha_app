@@ -9,8 +9,9 @@ iOS does **not** allow third-party apps to open the Messages inbox or read SMS, 
 1. **Automatic logging with Shortcuts (recommended on iPhone)** — create a Shortcuts Message automation with “Message Contains” set to bank words such as `debited` / `spent` / `Rs` / `₹`. The trigger hands only matching message text to Kharcha’s **Log transaction alert** App Intent, which parses it and saves the transaction automatically, skipping duplicates. Full steps are in Settings → Automatic logging. This is the only supported way to log bank SMS automatically on iOS; it sees only new messages arriving after it is switched on.
 2. **Manual entry** — amount, date/time, merchant, account/payment method, category, notes, debit/income/refund.
 3. **Paste an alert** — Kharcha extracts amount, direction, merchant, date/time and payment method, shows a confidence label for each field, and lets you correct everything before saving.
-4. **Share Sheet** — share text (or a link) to Kharcha from Messages, Notes, Mail, etc. The extension hands the text to the app through the App Group, and the main app opens the review screen on next foreground.
-5. **Shortcuts / deep link** — `kharcha://import?text=<alert text>` opens the same review flow, useful for a user-built Shortcut or automation.
+4. **Share Sheet** — share text (or a link) to Kharcha from Messages, Notes, Mail, etc. The extension hands the text to the app through the App Group, and the main app opens the review screen on next foreground. Sharing multiple messages (or a forwarded block of several alerts) opens the Bulk import review screen instead.
+5. **Bulk paste / missed messages** — in Add → **Bulk**, paste several missed alerts (one per line or separated by blank lines), or share selected messages from Messages. Kharcha splits them, skips OTPs, promotions and duplicates, and shows eligible transactions together for one-tap logging.
+6. **Shortcuts / deep link** — `kharcha://import?text=<alert text>` opens the same review flow, useful for a user-built Shortcut or automation.
 
 Email inboxes cannot be read by third-party iOS apps either. For email alerts, use **Share → Kharcha** from the Mail app (or wire the same Shortcut action to an Email trigger if your iOS version passes the email body).
 
@@ -18,7 +19,8 @@ Email inboxes cannot be read by third-party iOS apps either. For email alerts, u
 
 - **Dashboard** — month switcher, total spend with previous-month comparison, daily spending chart, budget alerts, top categories with drill-down, recurring bill summary, recent transactions.
 - **Transactions** — day-grouped timeline with per-day totals, search, and filters for category, type (debit/income/refund), merchant, payment method, amount range and date range. Detail screen edits all fields and deletes transactions.
-- **Add** — manual form plus paste-and-review flow with sample alerts. Category suggestions are automatic until you override them, and overrides are remembered per merchant.
+- **Add** — manual form, paste-and-review flow with sample alerts, and a Bulk mode for catching up on several missed alerts at once. Category suggestions are automatic until you override them, and overrides are remembered per merchant.
+- **Bulk import** — multi-item Share Sheet shares and combined forwarded message blocks are split into individual alerts. Eligible completed transactions are shown together with checkboxes; duplicates and non-transaction messages are listed with reasons and skipped safely.
 - **Alert parser** — handles common Indian formats: `₹`/`Rs.`/`INR`, Indian digit grouping (`1,00,000`), “debited by Rs. 500”, “UPI payment of ₹250 to …”, card payments on credit cards (treated as debit), refunds/reversals, VPA handles, bank account/card/wallet payment methods, numeric and named dates, 12h/24h times, and ignores balances/limits/cashback. Every field carries detected/assumed/missing confidence.
 - **Categorisation engine** — weighted keyword rules for 13 categories, merchant brand normalisation (Swiggy, BESCOM, DMart, MakeMyTrip, …), remembered merchant corrections taking priority, credits → Income.
 - **Reports** — month switcher, six-month spend trend, category donut chart and breakdown, category drill-down to matching transactions.
@@ -39,6 +41,8 @@ KharchaCore (local Swift package)
   Sources/KharchaCore/
     Models.swift            SwiftData @Model classes + value types
     AlertParser.swift       Rule-based alert parser with confidence
+    AlertAutoLogger.swift   Strict auto-logging policy for automation/bulk imports
+    AlertBatchImporter.swift Splitter + batch preparation for shared/pasted alerts
     CategoryEngine.swift    Weighted keyword categoriser + merchant rules
     MerchantNormalizer.swift Merchant keys, casing, VPA stripping
     Insights.swift          Monthly summary, daily/category/monthly totals
@@ -47,7 +51,7 @@ KharchaCore (local Swift package)
     CSVCodec.swift          CSV export/importer and bank statement parsing
     KharchaStore.swift      ModelContainer factory + one-time seeding
     SampleData.swift        Date-relative demo ledger
-  Tests/KharchaCoreTests/   125 unit tests
+  Tests/KharchaCoreTests/   135 unit tests
 
 Kharcha/                    iOS app target (SwiftUI)
   KharchaApp.swift          App entry, container injection
@@ -57,8 +61,8 @@ Kharcha/                    iOS app target (SwiftUI)
   ImportRouter.swift        Pending import routing
   Theme.swift               Colours, category palette, money formatting
   Features/                 Dashboard, Transactions, Add, ReviewDraft,
-                            TransactionDetail, Reports, Budgets, Recurring,
-                            Settings, Onboarding, TransactionRow
+                            BulkImportView, TransactionDetail, Reports, Budgets,
+                            Recurring, Settings, Onboarding, TransactionRow
   Assets.xcassets/          AccentColor + AppIcon (1024×1024)
 
 Shared/SharedImportStore.swift   App Group hand-off for Share Extension
@@ -105,6 +109,13 @@ Matching bank alerts are then parsed and saved automatically. The same intent ca
 ```
 kharcha://import?text=<URL-encoded alert text>
 ```
+
+### Bulk logging missed messages
+
+For messages the automatic automation missed:
+
+- In **Messages**, touch and hold a message bubble → **More** → select several messages → **Forward/Share** to Kharcha. If your iOS version only puts the selected messages into a draft, copy the combined text and use Add → **Bulk**.
+- Or open Kharcha → **Add** → **Bulk**, paste multiple alerts (one per line or separated by a blank line), tap **Review bulk alerts**, untick anything unwanted, and tap **Log N**.
 
 ## Tests and validation
 

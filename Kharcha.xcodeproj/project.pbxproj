@@ -10,6 +10,7 @@
 		12A65FBC7CE11617BF1978A5 /* LogAlertIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 087EDCD4F6C6B98CE9425B2D /* LogAlertIntent.swift */; };
 		14EAD623016F797C8DB8E1B0 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0FE660AB8A5881E20FD33EA /* SettingsView.swift */; };
 		19C2BFB5D8218EAABF1C6AFF /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE6D9FDC9BF30C1E84666EEC /* RootView.swift */; };
+		206189D2B22FC2AD2DD6F117 /* BulkImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C745868278D9D4CF53965B6 /* BulkImportView.swift */; };
 		22727BAF298C24A6E58DC629 /* KharchaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94479C8C6E01A22A6320CBCD /* KharchaApp.swift */; };
 		23B08048DC2352CD804EFCBB /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0664535F263AE6EF9AAA72FA /* ShareViewController.swift */; };
 		384572AA68057D108761F6D7 /* TransactionListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0803C7A72C96A1240747B27E /* TransactionListView.swift */; };
@@ -77,6 +78,7 @@
 		94479C8C6E01A22A6320CBCD /* KharchaApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KharchaApp.swift; sourceTree = "<group>"; };
 		992E443B9E58A83775A48A26 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		997F059A96C8EA7144C5F963 /* AddTransactionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddTransactionView.swift; sourceTree = "<group>"; };
+		9C745868278D9D4CF53965B6 /* BulkImportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BulkImportView.swift; sourceTree = "<group>"; };
 		A5D16173AEC9C5A8F43E2693 /* KharchaShare.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = KharchaShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		AF54475F65BCDA6A5A74E4DB /* ImportRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportRouter.swift; sourceTree = "<group>"; };
 		B133FF3E8EE5992C10FA5E1B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -131,6 +133,7 @@
 				997F059A96C8EA7144C5F963 /* AddTransactionView.swift */,
 				C5ED1FAC179CAA3E0D5485CB /* AutomationGuideView.swift */,
 				BBEA31A1A35670E071C60081 /* BudgetsView.swift */,
+				9C745868278D9D4CF53965B6 /* BulkImportView.swift */,
 				BE1A2A5900B7A396C6755236 /* DashboardView.swift */,
 				81378EF818FA6F92F5C2698F /* OnboardingView.swift */,
 				BDAA90B2DAB74A5F93D7C5CC /* RecurringView.swift */,
@@ -301,6 +304,7 @@
 				E92AC0C55298B15B4F2597EF /* AppLockController.swift in Sources */,
 				5C6117922596333D41B1E554 /* AutomationGuideView.swift in Sources */,
 				5A225C17FFCE8792CE935663 /* BudgetsView.swift in Sources */,
+				206189D2B22FC2AD2DD6F117 /* BulkImportView.swift in Sources */,
 				A10943C28AD1E0E6DAA8B388 /* DashboardView.swift in Sources */,
 				CDCA48ADD5A6B07A20BC0773 /* ImportRouter.swift in Sources */,
 				22727BAF298C24A6E58DC629 /* KharchaApp.swift in Sources */,

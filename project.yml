@@ -79,6 +79,8 @@ targets:
             NSExtensionActivationRule:
               NSExtensionActivationSupportsText: true
               NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsAttachmentsWithMaxCount: 100
+              NSExtensionActivationDictionaryVersion: 2
     entitlements:
       path: KharchaShare/KharchaShare.entitlements
       properties:

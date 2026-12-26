@@ -71,6 +71,14 @@ public enum AlertAutoLogger {
         ) != nil
     }
 
+    private static func receivedPreview(_ text: String, limit: Int = 90) -> String {
+        let collapsed = text
+            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard collapsed.count > limit else { return collapsed }
+        return String(collapsed.prefix(limit)).trimmingCharacters(in: .whitespacesAndNewlines) + "…"
+    }
+
     public static func prepare(
         text: String,
         now: Date = Date(),
@@ -127,7 +135,11 @@ public enum AlertAutoLogger {
             return AutoLogResult(status: .ignored, reason: "Declined or failed payments are not recorded.")
         }
         guard draft.amountConfidence == .detected, draft.amount > 0 else {
-            return AutoLogResult(status: .ignored, reason: "No transaction amount was found, so this message was ignored.")
+            let preview = receivedPreview(transactionText)
+            return AutoLogResult(
+                status: .ignored,
+                reason: "No transaction amount was found in the received text (\"\(preview)\"), so this message was ignored."
+            )
         }
         guard draft.directionConfidence == .detected else {
             return AutoLogResult(status: .ignored, reason: "This did not look like a debit, credit or refund alert, so it was ignored.")

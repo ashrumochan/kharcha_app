@@ -116,6 +116,9 @@ final class AlertAutoLoggerTests: XCTestCase {
     func testEmptyAndMissingAmountTextsAreIgnored() {
         XCTAssertEqual(AlertAutoLogger.prepare(text: "   ", calendar: calendar).status, .ignored)
         XCTAssertEqual(AlertAutoLogger.prepare(text: "Your account has been debited", calendar: calendar).status, .ignored)
+        let senderOnly = AlertAutoLogger.prepare(text: "YES BANK", calendar: calendar)
+        XCTAssertEqual(senderOnly.status, .ignored)
+        XCTAssertTrue(senderOnly.reason.contains("YES BANK"))
     }
 
     func testMissingMerchantFallsBackToUnknown() {
@@ -255,6 +258,19 @@ final class AlertAutoLoggerTests: XCTestCase {
         XCTAssertEqual(result.entry?.direction, .debit)
         XCTAssertEqual(result.entry?.merchant, "Susmita Sethi")
         XCTAssertEqual(result.entry?.paymentMethod, "UPI · A/c XX469")
+    }
+
+    func testYesBankCardSpendAlertIsReady() {
+        let result = AlertAutoLogger.prepare(
+            text: "INR 93.00 spent on YES BANK Card X1017 @UPI_RAJENDRA POOJARY 26-12-2026 10:19:08 am. Avl Lmt INR 394,509.31. SMS BLKCC 1017 to 9840909000 if not you",
+            now: date(2026, 12, 26),
+            calendar: calendar
+        )
+        XCTAssertEqual(result.status, .ready, result.reason)
+        XCTAssertEqual(result.entry?.amount, 93)
+        XCTAssertEqual(result.entry?.direction, .debit)
+        XCTAssertEqual(result.entry?.merchant, "Rajendra Poojary")
+        XCTAssertEqual(result.entry?.paymentMethod, "Card X1017")
     }
 
     func testOtpDeliveryVariantsAreIgnored() {

@@ -6,13 +6,22 @@ struct RootView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
     @Query private var settings: [AppSettings]
+    @Query(sort: \Transaction.occurredAt, order: .reverse) private var transactions: [Transaction]
+    @Query private var rules: [MerchantRule]
     @State private var tab: AppTab = .dashboard
     @State private var router = ImportRouter()
     @State private var lock = AppLockController()
     @State private var didPrepare = false
     @State private var startupNotice: String?
+    @State private var bulkImport: BulkImportRequest?
+    @State private var bulkNotice: String?
     @State private var storage = PersistenceController.shared
     let startupMessage: String?
+
+    private struct BulkImportRequest: Identifiable {
+        let id = UUID()
+        var texts: [String]
+    }
 
     var body: some View {
         Group {
@@ -64,6 +73,11 @@ struct RootView: View {
                 tab = .add
             }
         }
+        .onChange(of: lock.isLocked) { _, locked in
+            if !locked {
+                consumeSharedImport()
+            }
+        }
         .alert("Storage notice", isPresented: Binding(
             get: { startupNotice != nil },
             set: { if !$0 { startupNotice = nil } }
@@ -79,6 +93,34 @@ struct RootView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(storage.saveError ?? "")
+        }
+        .alert("Bulk import complete", isPresented: Binding(
+            get: { bulkNotice != nil },
+            set: { if !$0 { bulkNotice = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(bulkNotice ?? "")
+        }
+        .sheet(item: $bulkImport) { request in
+            BulkImportView(
+                texts: request.texts,
+                source: .share,
+                existing: transactions.map(\.ledgerEntry),
+                rules: KharchaStore.ruleMap(rules)
+            ) { accepted in
+                if accepted.isEmpty {
+                    bulkImport = nil
+                    return
+                }
+                for entry in accepted {
+                    context.insert(Transaction(entry: entry))
+                }
+                guard storage.save(context) else { return }
+                bulkImport = nil
+                bulkNotice = "Logged \(accepted.count) \(accepted.count == 1 ? "transaction" : "transactions") from shared messages."
+            }
+            .storageErrorAlert()
         }
     }
 
@@ -109,18 +151,32 @@ struct RootView: View {
             context.insert(AppSettings(hasCompletedOnboarding: true))
         }
         guard storage.save(context) else { return }
+        var texts: [String] = []
         while let text = SharedImportStore.consume() {
-            router.route(text: text, source: .share)
+            texts.append(text)
         }
-        if router.pendingAlert != nil {
-            tab = .add
-        }
+        handleSharedImportTexts(texts)
     }
 
     private func consumeSharedImport() {
-        guard settings.first?.hasCompletedOnboarding == true else { return }
+        guard settings.first?.hasCompletedOnboarding == true, !lock.isLocked else { return }
+        var texts: [String] = []
         while let text = SharedImportStore.consume() {
+            texts.append(text)
+        }
+        handleSharedImportTexts(texts)
+    }
+
+    private func handleSharedImportTexts(_ texts: [String]) {
+        guard !texts.isEmpty else { return }
+        let messageCount = texts.reduce(0) { $0 + AlertBatchSplitter.split($1).count }
+        if messageCount <= 1, let text = texts.first {
             router.route(text: text, source: .share)
+            if settings.first?.hasCompletedOnboarding == true {
+                tab = .add
+            }
+        } else {
+            bulkImport = BulkImportRequest(texts: texts)
         }
     }
 

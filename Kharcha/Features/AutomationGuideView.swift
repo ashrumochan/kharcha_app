@@ -47,6 +47,13 @@ struct AutomationGuideView: View {
                 )
             }
 
+            Section("Catching up on missed messages") {
+                Label("In Messages, touch and hold a message, choose More, select several messages, then use Share or Forward to send them to Kharcha.", systemImage: "square.stack.3d.up")
+                Label("If your iOS version only copies the selected messages, paste the combined text into Add → Bulk. Put each message on its own line or separate them with a blank line.", systemImage: "doc.on.clipboard")
+                Label("Bulk import splits the messages, skips OTPs, promotions and duplicates, and lets you review and log all eligible transactions together.", systemImage: "checklist")
+            }
+            .font(.subheadline)
+
             Section("What gets recorded") {
                 Label("Messages where Kharcha clearly detects an amount and a debit, credit or refund are saved automatically to Transactions with source “Shortcut automation”.", systemImage: "checkmark.circle")
                 Label("OTPs, promotions, balance alerts, declined or failed payments and messages without an amount are ignored.", systemImage: "xmark.circle")

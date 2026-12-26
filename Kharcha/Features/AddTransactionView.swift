@@ -25,6 +25,7 @@ struct AddTransactionView: View {
     @State private var pendingManual: LedgerEntry?
     @State private var showDuplicateWarning = false
     @State private var showExtraDetails = false
+    @State private var bulkImport: BulkRequest?
     private enum InputField: Hashable {
         case amount, merchant, payment, notes, alert
     }
@@ -32,6 +33,11 @@ struct AddTransactionView: View {
 
     var quickEntry = false
     var onQuickSaved: (() -> Void)? = nil
+
+    private struct BulkRequest: Identifiable {
+        let id = UUID()
+        var text: String
+    }
 
     private var ruleMap: [String: SpendCategory] {
         KharchaStore.ruleMap(rules)
@@ -70,8 +76,10 @@ struct AddTransactionView: View {
                         }
                         .listRowBackground(Color.clear)
                     }
-                } else {
+                } else if mode == .paste {
                     pasteFields
+                } else {
+                    bulkFields
                 }
             }
             .navigationTitle(quickEntry ? "New transaction" : "Add")
@@ -109,6 +117,27 @@ struct AddTransactionView: View {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(savedMessage ?? "")
+            }
+            .sheet(item: $bulkImport) { request in
+                BulkImportView(
+                    texts: [request.text],
+                    source: .paste,
+                    existing: transactions.map(\.ledgerEntry),
+                    rules: ruleMap
+                ) { accepted in
+                    if accepted.isEmpty {
+                        bulkImport = nil
+                        return
+                    }
+                    for entry in accepted {
+                        context.insert(Transaction(entry: entry))
+                    }
+                    guard PersistenceController.shared.save(context) else { return }
+                    bulkImport = nil
+                    alertText = ""
+                    savedMessage = "Saved \(accepted.count) \(accepted.count == 1 ? "transaction" : "transactions") to your transactions."
+                }
+                .storageErrorAlert()
             }
             .confirmationDialog(
                 "Possible duplicate",
@@ -261,6 +290,40 @@ struct AddTransactionView: View {
         }
     }
 
+    private var bulkFields: some View {
+        Group {
+            Section {
+                TextEditor(text: $alertText)
+                    .focused($focusedField, equals: .alert)
+                    .frame(minHeight: 180)
+                    .accessibilityLabel("Pasted transaction alerts")
+                    .overlay(alignment: .topLeading) {
+                        if alertText.isEmpty {
+                            Text("Paste several bank, UPI, card or wallet alerts here…")
+                                .foregroundStyle(.tertiary)
+                                .padding(.top, 8)
+                                .padding(.leading, 5)
+                                .allowsHitTesting(false)
+                        }
+                    }
+            } header: {
+                Text("Multiple alerts")
+            } footer: {
+                Text("Paste missed alerts here, with each message on its own line or separated by a blank line. Kharcha splits them and checks which ones are completed transactions. Nothing is saved until you review the list. Text is parsed on this iPhone.")
+            }
+            Section {
+                Button {
+                    let trimmed = alertText.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !trimmed.isEmpty else { return }
+                    bulkImport = BulkRequest(text: trimmed)
+                } label: {
+                    Label("Review bulk alerts", systemImage: "text.viewfinder")
+                }
+                .disabled(alertText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+    }
+
     private var manualCategoryBinding: Binding<SpendCategory> {
         Binding(
             get: { category },
@@ -366,6 +429,7 @@ struct AddTransactionView: View {
 enum EntryMode: String, CaseIterable, Identifiable {
     case manual
     case paste
+    case bulk
 
     var id: String { rawValue }
 
@@ -373,6 +437,7 @@ enum EntryMode: String, CaseIterable, Identifiable {
         switch self {
         case .manual: "Manual"
         case .paste: "Paste alert"
+        case .bulk: "Bulk"
         }
     }
 }

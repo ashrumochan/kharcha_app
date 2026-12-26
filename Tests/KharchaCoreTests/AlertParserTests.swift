@@ -194,6 +194,24 @@ final class AlertParserTests: XCTestCase {
         XCTAssertEqual(calendar.component(.year, from: monthFirst.occurredAt), 2026)
     }
 
+    func testYesBankCardSpendExtractsAtPrefixedMerchant() {
+        let draft = parser.parse(
+            "INR 93.00 spent on YES BANK Card X1017 @UPI_RAJENDRA POOJARY 26-12-2026 10:19:08 am. Avl Lmt INR 394,509.31. SMS BLKCC 1017 to 9840909000 if not you"
+        )
+        XCTAssertEqual(draft.amount, 93)
+        XCTAssertEqual(draft.amountConfidence, .detected)
+        XCTAssertEqual(draft.direction, .debit)
+        XCTAssertEqual(draft.directionConfidence, .detected)
+        XCTAssertEqual(draft.merchant, "Rajendra Poojary")
+        XCTAssertEqual(draft.paymentMethod, "Card X1017")
+        XCTAssertEqual(calendar.component(.day, from: draft.occurredAt), 26)
+        XCTAssertEqual(calendar.component(.month, from: draft.occurredAt), 12)
+        XCTAssertEqual(calendar.component(.year, from: draft.occurredAt), 2026)
+        XCTAssertEqual(calendar.component(.hour, from: draft.occurredAt), 10)
+        XCTAssertEqual(calendar.component(.minute, from: draft.occurredAt), 19)
+        XCTAssertEqual(draft.timeConfidence, .detected)
+    }
+
     func testMissingAmountIsReported() {
         let draft = parser.parse("Your account has been debited")
         XCTAssertEqual(draft.amount, 0)

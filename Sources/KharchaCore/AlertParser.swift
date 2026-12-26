@@ -297,6 +297,9 @@ public struct AlertParser: Sendable {
         let patterns: [(pattern: String, isInfo: Bool)] = [
             (#"\b(?:VPA|UPI\s*ID|UPI\s*Handle)\s*[:\-]?\s*([A-Za-z0-9._-]+@[A-Za-z0-9.-]+)"#, false),
             (#"\b(?:to|from)\s+(?:VPA\s+)?("# + handle + #")"#, false),
+            // YES BANK card alerts put the merchant after an @, e.g.
+            // "Card X1017 @UPI_RAJENDRA POOJARY 26-12-2026 10:19:08 am".
+            (#"(?<![A-Za-z0-9._-])@([A-Za-z][A-Za-z0-9._-]*(?:\s+[A-Za-z][A-Za-z0-9&'.-]*){0,4}?)(?=\s+(?:(?:on|avl|avail|available|using|via|for|is|was|has|successfully|through)\b|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}\b)|\s*[.,;]|$)"#, false),
             (#"\bInfo\s*[:\-]\s*([^\n\r]+)"#, true),
             // ICICI-style alerts name the beneficiary after a semicolon:
             // "Acct XX469 debited for Rs 1.00 on 20-Dec-26; SUSMITA SETHI credited."
@@ -328,6 +331,12 @@ public struct AlertParser: Sendable {
         // narrations such as "to NEFT Rahul Sharma-123456" or "UPI-SWIGGY-123456".
         value = value.replacingOccurrences(
             of: #"(?i)^(?:neft|imps|rtgs|upi|pos|atm|ach|nach)(?:\s+|[-:/])+(?=\S)"#,
+            with: "",
+            options: .regularExpression
+        )
+        // YES BANK alerts encode UPI merchants as "@UPI_NAME".
+        value = value.replacingOccurrences(
+            of: #"(?i)^upi[_:-]\s*"#,
             with: "",
             options: .regularExpression
         )
